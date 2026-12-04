@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><radialGradient id="console" cx="50%" cy="42%" r="72%"><stop offset="0" stop-color="#2a3060"/><stop offset="0.62" stop-color="#1a1a2e"/><stop offset="1" stop-color="#0f0f1d"/></radialGradient><radialGradient id="glow"><stop offset="0" stop-color="#00e5ff" stop-opacity="0.24"/><stop offset="1" stop-color="#00e5ff" stop-opacity="0"/></radialGradient></defs><rect width="1024" height="1024" rx="230" fill="url(#console)"/><circle cx="512" cy="560" r="360" fill="url(#glow)"/><g fill="none" stroke="#00e5ff" stroke-width="6"><circle cx="512" cy="512" r="300" stroke-opacity="0.28"/><circle cx="512" cy="512" r="430" stroke-opacity="0.16"/></g><svg x="132" y="132" width="760" height="760" viewBox="4 4 152 152">
+  
+  <defs>
+    <linearGradient id="mbot2-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c9dff"/>
+      <stop offset="1" stop-color="#1d63c9"/>
+    </linearGradient>
+  </defs>
+  
+  <path d="M100 40L112 17" fill="none" stroke="#8b93ad" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="112" cy="17" r="4.5" fill="#ffd84d"/>
+  
+  <rect x="50" y="38" width="60" height="46" rx="9" fill="#2b2f4d" stroke="#474e7a" stroke-width="1.5"/>
+  <rect x="58" y="44" width="44" height="28" rx="5" fill="#060913" stroke="#00e5ff" stroke-opacity="0.35"/>
+  <path d="M80 66.5C70 59.5 70.5 50 76.5 50.5C78.8 50.7 80 53 80 53C80 53 81.2 50.7 83.5 50.5C89.5 50 90 59.5 80 66.5Z" fill="#ff4d6d"/>
+  <circle cx="66" cy="78" r="1.8" fill="#00e5ff"/>
+  <circle cx="73" cy="78" r="1.8" fill="#39e58c"/>
+  <circle cx="80" cy="78" r="1.8" fill="#ffd84d"/>
+  <circle cx="87" cy="78" r="1.8" fill="#ff4d6d"/>
+  <circle cx="94" cy="78" r="1.8" fill="#c77dff"/>
+  
+  <g transform="translate(30 123)">
+    <circle r="21" fill="#202440" stroke="#5a6390" stroke-width="2.5"/>
+    <circle r="12.5" fill="#4b5482"/>
+    <path d="M0-11.5V11.5M-10-5.75L10 5.75M-10 5.75L10-5.75" stroke="#8b93ad" stroke-width="2.4"/>
+    <circle r="4.5" fill="#00e5ff"/>
+  </g>
+  <g transform="translate(130 123)">
+    <circle r="21" fill="#202440" stroke="#5a6390" stroke-width="2.5"/>
+    <circle r="12.5" fill="#4b5482"/>
+    <path d="M0-11.5V11.5M-10-5.75L10 5.75M-10 5.75L10-5.75" stroke="#8b93ad" stroke-width="2.4"/>
+    <circle r="4.5" fill="#00e5ff"/>
+  </g>
+  
+  <rect x="24" y="80" width="112" height="52" rx="16" fill="url(#mbot2-body)" stroke="#0e3b80" stroke-width="1.5"/>
+  <rect x="36" y="83" width="88" height="3" rx="1.5" fill="#fff" opacity="0.35"/>
+  
+  <rect x="38" y="89" width="84" height="36" rx="18" fill="#0f1222" stroke="#2c3152" stroke-width="1.5"/>
+  <circle cx="61" cy="107" r="14" fill="#c9d3e6"/>
+  <circle cx="61" cy="107" r="11" fill="#0b0f1f"/>
+  <circle cx="61" cy="107" r="5.5" fill="#00e5ff"/>
+  <circle cx="63" cy="105" r="1.7" fill="#fff"/>
+  <circle cx="99" cy="107" r="14" fill="#c9d3e6"/>
+  <circle cx="99" cy="107" r="11" fill="#0b0f1f"/>
+  <circle cx="99" cy="107" r="5.5" fill="#00e5ff"/>
+  <circle cx="101" cy="105" r="1.7" fill="#fff"/>
+  
+  <rect x="66" y="127" width="28" height="6" rx="3" fill="#0f1222"/>
+  <circle cx="71" cy="130" r="1.2" fill="#00e5ff"/>
+  <circle cx="77" cy="130" r="1.2" fill="#39e58c"/>
+  <circle cx="83" cy="130" r="1.2" fill="#ffd84d"/>
+  <circle cx="89" cy="130" r="1.2" fill="#ff4d6d"/>
+</svg></svg>

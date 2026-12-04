@@ -8,6 +8,7 @@ import {
   type AppUser,
 } from "../../lib/appUser";
 import { isNativeApp, loadNativeApp } from "../../lib/platform";
+import { Mascot } from "../Mascot";
 import { MissionControl } from "../MissionControl";
 import styles from "./NativeApp.module.css";
 
@@ -57,9 +58,7 @@ function WhoUsesTheApp({ onChoose }: { onChoose: (user: AppUser) => void }) {
     <MissionControl>
       <Box className={styles.screen}>
         <div className={styles.panel} data-testid="who-uses-the-app">
-          <Text size="9" aria-hidden>
-            🤖
-          </Text>
+          <Mascot pose="hello" size={136} className={styles.mascot} />
           <Heading size="6" className={styles.title}>
             Qui utilise cette app ?
           </Heading>

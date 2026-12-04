@@ -21,6 +21,10 @@
   box-shadow: 0 0 32px -12px var(--accent-9);
 }
 
+.mascot {
+  align-self: center;
+}
+
 .title {
   color: var(--accent-11);
 }

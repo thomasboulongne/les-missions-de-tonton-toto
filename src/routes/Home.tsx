@@ -9,6 +9,7 @@ import { Header } from "../components/Header";
 import { NotificationToggle } from "../components/NotificationToggle";
 import { ChangeAppUser } from "../components/NativeApp";
 import { ProgressStrip } from "../components/ProgressStrip";
+import { Mascot } from "../components/Mascot";
 import {
   getCurrentMission,
   getMissionSubmission,
@@ -178,9 +179,7 @@ export function Home() {
         <Header />
         <Container size="3" className={styles.container}>
           <Box className={styles.error} role="alert">
-            <Text size="8" aria-hidden="true">
-              📡
-            </Text>
+            <Mascot pose="noSignal" size={128} />
             <Text size="5" weight="bold">
               Oups ! {error}
             </Text>
@@ -232,9 +231,7 @@ export function Home() {
             data-testid="all-complete"
           >
             <Box className={styles.emptyState}>
-              <Text size="8" aria-hidden="true">
-                🏆
-              </Text>
+              <Mascot pose="resting" size={144} />
               <Text size="5" weight="bold">
                 Bravo, tu as fini toutes les missions !
               </Text>
@@ -262,9 +259,7 @@ export function Home() {
             data-testid="pending-review"
           >
             <Box className={styles.pendingState}>
-              <Text size="8" aria-hidden="true">
-                📬
-              </Text>
+              <Mascot pose="waiting" size={144} />
               <Text size="5" weight="bold">
                 Ta mission est chez Tonton Toto
               </Text>

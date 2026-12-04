@@ -6,7 +6,7 @@ Ce que les apps ajoutent au site :
 
 - **Notifications natives** : par Apple (APNs) sur iPhone et iPad, par Google (Firebase Cloud Messaging) sur Android. Plus besoin d'ajouter le site à l'écran d'accueil sur iPhone.
 - **Appareil photo** : boutons « 📸 Prendre une photo » et « 🎬 Filmer » dans le formulaire de mission.
-- **Une vraie icône** (le robot) et un écran de démarrage.
+- **Une vraie icône** (la mascotte, le mBot2 en agent secret) et un écran de démarrage bleu nuit.
 - **Au premier lancement**, l'app demande qui l'utilise : l'enfant (missions) ou Tonton Toto (l'app s'ouvre alors sur `/admin`, puisqu'une app n'a pas de barre d'adresse). On peut changer avec « 📱 Changer d'utilisateur » en bas de la page.
 
 Sans connexion, les apps affichent une page « Pas de connexion » qui réessaie toute seule dès que le réseau revient.
@@ -122,17 +122,20 @@ Toucher une notification ouvre la bonne page. Si les notifications sont coupées
 - **Notifications** : chaque app s'inscrit avec un jeton Apple ou Google, enregistré dans la table `native_push_tokens` (créée automatiquement) avec le rôle de l'appareil (`kid` ou `admin`), comme les abonnements web dans `push_subscriptions`. Les apps installées depuis Xcode utilisent l'environnement « sandbox » d'Apple, celles de TestFlight ou de l'App Store la « production » : le serveur essaie l'une puis l'autre et retient celle qui marche (`netlify/lib/apns.ts`). Sur Android, elles arrivent dans le canal « Missions » (`netlify/lib/fcm.ts`).
 - **Tester une autre version du site** dans les apps : `CAP_SERVER_URL=https://deploy-preview-12--les-missions-de-tonton-toto.netlify.app npx cap sync`, puis reconstruire.
 - **Développement** : la CLI Capacitor demande Node 24 (le site se construit toujours avec la version de `.nvmrc`). `npx cap sync` copie la page hors connexion (`native/www`) et la configuration dans les projets natifs, `npx cap open android` ou `npx cap open ios` ouvre Android Studio ou Xcode.
-- **Icône et écran de démarrage** : générés depuis `native/assets` :
+- **Icône et écran de démarrage** : tous dessinés depuis la mascotte (`public/robot.svg`, le même dessin que `src/components/Mascot`). Le premier script écrit les icônes du site dans `public/`, l'icône des notifications Android et les sources de `native/assets`, d'où la deuxième commande tire toutes les tailles pour Android et iOS :
 
   ```bash
   node native/make-icon-sources.mjs
   npx @capacitor/assets@4 generate --android --ios --assetPath native/assets \
-    --iconBackgroundColor '#fff3d6' --iconBackgroundColorDark '#fff3d6' \
-    --splashBackgroundColor '#f5f7fa' --splashBackgroundColorDark '#f5f7fa'
+    --iconBackgroundColor '#1a1a2e' --iconBackgroundColorDark '#1a1a2e' \
+    --splashBackgroundColor '#1a1a2e' --splashBackgroundColorDark '#1a1a2e'
+  git checkout android/app/src/main/AndroidManifest.xml
   ```
+
+  La dernière ligne annule la mise en forme que le générateur impose au manifeste Android, sans rien y changer d'autre.
 
 ## Pas encore fait
 
-- **Publication sur l'App Store et le Play Store** : il faudrait des fiches (captures, politique de confidentialité) et la validation d'Apple, qui refuse parfois les apps qui affichent surtout un site. La police « Oups » du titre TONTON est réservée à un usage personnel d'après sa licence : à remplacer, ou à licencier, avant une publication. Pour la famille, TestFlight ou l'installation directe suffisent.
+- **Publication sur l'App Store et le Play Store** : il faudrait des fiches (captures, politique de confidentialité) et la validation d'Apple, qui refuse parfois les apps qui affichent surtout un site. Pour la famille, TestFlight ou l'installation directe suffisent.
 - **Envoi automatique sur TestFlight depuis GitHub** : possible plus tard (clé API App Store Connect et certificats en secrets), si tu n'as pas de Mac sous la main.
 - **« Ouvrir en grand »** une photo dans l'admin : sur iPhone elle s'ouvre dans Safari, sur Android dans l'app (bouton retour pour revenir).

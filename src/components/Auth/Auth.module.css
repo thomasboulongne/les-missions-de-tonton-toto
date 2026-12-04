@@ -6,6 +6,17 @@
   padding: 1.5rem;
 }
 
+/* Shown only if the session takes more than half a second. */
+.slowStart {
+  animation: appear 0.3s 0.5s both;
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
 .panel {
   display: flex;
   flex-direction: column;

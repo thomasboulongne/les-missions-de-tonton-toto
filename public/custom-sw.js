@@ -22,7 +22,9 @@ self.addEventListener("push", (event) => {
       self.registration.showNotification(data.title || "Tonton Toto", {
         body: data.body || "Tu as un nouveau message !",
         icon: "/pwa-192x192.png",
-        badge: "/pwa-64x64.png",
+        // Android shows only the badge's shape, in the status bar: the
+        // mascot's outline (native/make-icon-sources.mjs).
+        badge: "/badge-96x96.png",
         // A newer notification about the same thing replaces the older one.
         tag: data.tag || undefined,
         data: { url: data.url || "/" },

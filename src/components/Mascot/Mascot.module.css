@@ -1,0 +1,365 @@
+.mascot {
+  display: block;
+  overflow: visible;
+  flex: none;
+}
+
+/* SVG parts turn and scale around their own centre. */
+.robot,
+.shadow,
+.blink,
+.twinkle,
+.beat,
+.rise,
+.dot,
+.spokes,
+.sparkles path,
+.zzz path {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.robot {
+  transform-origin: 50% 100%;
+}
+
+/* Idle: it breathes, and its eyes blink now and then. */
+.hello .robot,
+.coaching .robot {
+  animation: bob 3.2s ease-in-out infinite;
+}
+
+.blink {
+  animation: blink 4.8s infinite;
+}
+
+.antennaTip {
+  animation: glow 1.6s ease-in-out infinite;
+}
+
+.beat {
+  animation: beat 1.4s ease-in-out infinite;
+}
+
+/* Waiting: it listens to the QG, swaying a little. */
+.waiting .robot {
+  animation: sway 3.6s ease-in-out infinite;
+}
+
+.dot {
+  animation: dot 1.2s ease-in-out infinite;
+}
+
+/* The waves grow out of the antenna's tip. */
+.waves path {
+  transform-box: view-box;
+  transform-origin: 112px 17px;
+  animation: wave 1.8s ease-out infinite;
+}
+
+/* Sending: leaning forward, wheels turning, the antenna broadcasting. */
+.sending .robot {
+  rotate: -6deg;
+  animation: hover 0.9s ease-in-out infinite;
+}
+
+.sending .spokes,
+.celebrating .spokes {
+  animation: spin 0.8s linear infinite;
+}
+
+.rise {
+  animation: rise 0.9s ease-in-out infinite;
+}
+
+.speed path {
+  animation: speed 0.9s ease-out infinite;
+}
+
+.speed path:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.speed path:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* Celebrating: it jumps for joy. */
+.celebrating .robot {
+  animation: jump 1s cubic-bezier(0.3, 0, 0.4, 1) infinite;
+}
+
+.celebrating .shadow {
+  animation: shadow 1s cubic-bezier(0.3, 0, 0.4, 1) infinite;
+}
+
+.twinkle {
+  animation: twinkle 1s ease-in-out infinite;
+}
+
+.sparkles path {
+  animation: sparkle 1.2s ease-in-out infinite;
+}
+
+/* Resting: asleep, recharging. */
+.resting .robot {
+  animation: breathe 4s ease-in-out infinite;
+}
+
+/* The battery fills up, one bar after the other. */
+.charge1 {
+  animation: charge1 2s steps(1) infinite;
+}
+
+.charge2 {
+  animation: charge2 2s steps(1) infinite;
+}
+
+.charge3 {
+  animation: charge3 2s steps(1) infinite;
+}
+
+.zzz path {
+  animation: zzz 2.4s ease-out infinite;
+  opacity: 0;
+}
+
+.resting .antennaTip {
+  animation: none;
+  opacity: 0.35;
+}
+
+/* No signal: a little shiver now and then. */
+.noSignal .robot {
+  animation: shiver 3s ease-in-out infinite;
+}
+
+@keyframes bob {
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+@keyframes blink {
+  0%,
+  94%,
+  100% {
+    scale: 1 1;
+  }
+  97% {
+    scale: 1 0.1;
+  }
+}
+
+@keyframes glow {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@keyframes beat {
+  0%,
+  60%,
+  100% {
+    scale: 1;
+  }
+  20% {
+    scale: 1.18;
+  }
+  40% {
+    scale: 1.05;
+  }
+}
+
+@keyframes sway {
+  0%,
+  100% {
+    rotate: -2deg;
+  }
+  50% {
+    rotate: 2deg;
+  }
+}
+
+@keyframes dot {
+  0%,
+  100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+@keyframes wave {
+  0% {
+    opacity: 0;
+    scale: 0.7;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    scale: 1.15;
+  }
+}
+
+@keyframes hover {
+  50% {
+    translate: 0 -3px;
+  }
+}
+
+@keyframes spin {
+  to {
+    rotate: 360deg;
+  }
+}
+
+@keyframes rise {
+  0% {
+    translate: 0 4px;
+    opacity: 0.4;
+  }
+  60%,
+  100% {
+    translate: 0 -2px;
+    opacity: 1;
+  }
+}
+
+@keyframes speed {
+  0% {
+    translate: 6px 0;
+    opacity: 0;
+  }
+  40% {
+    opacity: 1;
+  }
+  100% {
+    translate: -8px 0;
+    opacity: 0;
+  }
+}
+
+@keyframes jump {
+  0%,
+  100% {
+    translate: 0 0;
+    scale: 1.04 0.96;
+  }
+  15% {
+    scale: 1;
+  }
+  45% {
+    translate: 0 -16px;
+    scale: 0.98 1.03;
+  }
+  75% {
+    translate: 0 0;
+    scale: 1;
+  }
+}
+
+@keyframes shadow {
+  45% {
+    scale: 0.75;
+    opacity: 0.6;
+  }
+}
+
+@keyframes twinkle {
+  50% {
+    scale: 1.2;
+    rotate: 18deg;
+  }
+}
+
+@keyframes sparkle {
+  0%,
+  100% {
+    scale: 0.4;
+    opacity: 0.3;
+  }
+  50% {
+    scale: 1;
+    opacity: 1;
+  }
+}
+
+@keyframes breathe {
+  50% {
+    scale: 1.015 0.985;
+  }
+}
+
+@keyframes charge1 {
+  0% {
+    opacity: 0.15;
+  }
+  25% {
+    opacity: 1;
+  }
+}
+
+@keyframes charge2 {
+  0% {
+    opacity: 0.15;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes charge3 {
+  0% {
+    opacity: 0.15;
+  }
+  75% {
+    opacity: 1;
+  }
+}
+
+@keyframes zzz {
+  0% {
+    opacity: 0;
+    translate: -4px 6px;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    translate: 4px -6px;
+  }
+}
+
+@keyframes shiver {
+  0%,
+  88%,
+  100% {
+    translate: 0 0;
+  }
+  91% {
+    translate: -1.5px 0;
+  }
+  94% {
+    translate: 1.5px 0;
+  }
+  97% {
+    translate: -1px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mascot *,
+  .mascot .robot {
+    animation: none !important;
+  }
+
+  /* Still, with every part showing. */
+  .zzz path {
+    opacity: 1;
+  }
+}

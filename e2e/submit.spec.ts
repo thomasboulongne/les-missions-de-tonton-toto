@@ -76,6 +76,8 @@ test("a robot video uploads in chunks and is sent with the mission", async ({
 
   await ready.click();
   await expect(page.getByText("Ta mission est partie chez Tonton Toto")).toBeVisible();
+  // The agent broadcasts it to the QG.
+  await expect(page.getByRole("dialog").locator('[data-pose="sending"]')).toBeVisible();
   expect(submitted).toMatchObject({
     mission_id: mission.id,
     what_happened: "Le robot a dansé !",
