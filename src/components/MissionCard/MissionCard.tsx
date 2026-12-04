@@ -72,16 +72,17 @@ export function MissionCard({
                   compact ? [320, 400, 640] : [640, 768, 1024, 1280, 1536]
                 }
               />
-              {!compact && <PaperClip />}
+              {!compact && (
+                <>
+                  <PaperClip />
+                  <TopSecret />
+                </>
+              )}
             </div>
           )}
 
           <Box className={styles.intro}>
-            {!compact && (
-              <span className={styles.classified} aria-hidden="true">
-                Top secret
-              </span>
-            )}
+            {!compact && !mission.banner_image_url && <TopSecret />}
             <Box className={styles.header}>
               <Heading size={compact ? "4" : "6"} className={styles.title}>
                 {mission.title}
@@ -165,6 +166,15 @@ export function MissionCard({
         </Box>
       </Card>
     </Theme>
+  );
+}
+
+/** The folder's red stamp. Decoration, so screen readers skip it. */
+function TopSecret() {
+  return (
+    <span className={styles.classified} aria-hidden="true">
+      Top secret
+    </span>
   );
 }
 

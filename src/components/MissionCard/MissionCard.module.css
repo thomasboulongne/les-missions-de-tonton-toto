@@ -160,13 +160,9 @@
   .heroSplit .goal {
     margin: 0;
   }
-
-  .heroSplit .classified {
-    margin: 0.25rem 0 0.6rem;
-  }
 }
 
-/* "TOP SECRET", stamped in red above the title. */
+/* "TOP SECRET", stamped in red: above the title when there is no photo. */
 .classified {
   display: block;
   width: fit-content;
@@ -182,6 +178,17 @@
   text-transform: uppercase;
   rotate: -3deg;
   opacity: 0.88;
+}
+
+/* Over a photo, the stamp straddles its top right corner, across from the
+   clip, instead of taking a line of its own above the title. */
+.photo .classified {
+  position: absolute;
+  top: -14px;
+  right: 14px;
+  margin: 0;
+  background: var(--paper);
+  opacity: 1;
 }
 
 /* Title, then the difficulty under it. */
