@@ -10,11 +10,14 @@ import {
   Badge,
   Flex,
   TextArea,
+  Callout,
 } from "@radix-ui/themes";
 import { Link } from "react-router-dom";
 import { MissionForm } from "../components/MissionForm";
 import { DifficultyBadge } from "../components/DifficultyBadge";
 import { OptimizedImage } from "../components/OptimizedImage";
+import { useSession } from "../components/Auth";
+import { logout } from "../lib/auth";
 import {
   getSubmissions,
   reviewSubmission,
@@ -30,6 +33,7 @@ import type {
 import styles from "./Admin.module.css";
 
 export function Admin() {
+  const { session, refresh } = useSession();
   const [submissions, setSubmissions] = useState<SubmissionWithMission[]>([]);
   const [missions, setMissions] = useState<MissionWithSubmissions[]>([]);
   const [loading, setLoading] = useState(true);
@@ -121,13 +125,36 @@ export function Admin() {
 
   return (
     <Container size="4" className={styles.container}>
-      <Link to="/" className={styles.backLink}>
-        ← Retour à la mission en cours
-      </Link>
+      <Flex justify="between" align="center" gap="3" wrap="wrap">
+        <Link to="/" className={styles.backLink}>
+          ← Retour à la mission en cours
+        </Link>
+        <Button
+          variant="ghost"
+          color="gray"
+          size="1"
+          onClick={async () => {
+            await logout();
+            await refresh();
+          }}
+        >
+          Se déconnecter
+        </Button>
+      </Flex>
 
       <Heading size="7" className={styles.title}>
         🔧 Administration
       </Heading>
+
+      {!session.familyCodeRequired && (
+        <Callout.Root color="orange" mb="4">
+          <Callout.Text>
+            Le côté enfant n'est pas protégé : toute personne qui a le lien
+            peut voir les missions et les vidéos. Ajoute la variable{" "}
+            <code>FAMILY_CODE</code> dans Netlify pour demander un code secret.
+          </Callout.Text>
+        </Callout.Root>
+      )}
 
       <Tabs.Root defaultValue="missions">
         <Tabs.List className={styles.tabsList}>

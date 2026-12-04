@@ -1,52 +1,67 @@
-import { neon, Pool } from "@neondatabase/serverless";
+import { neon } from "@neondatabase/serverless";
+import { authorize } from "../lib/auth";
+import { errorResponse, handle, json, readJson } from "../lib/http";
+import {
+  oneOf,
+  optionalMediaUrl,
+  optionalString,
+  requireId,
+  requireString,
+  stringArray,
+} from "../lib/validate";
 
-export default async (req: Request) => {
-  const sql = neon(process.env.DATABASE_URL!);
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-  const url = new URL(req.url);
+const DIFFICULTIES = ["easy", "tricky", "expert"] as const;
 
-  // CORS headers
-  const headers = {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
+// Validators for each editable column. Optional columns accept null to
+// clear them.
+const FIELDS = {
+  title: (v: unknown) => requireString(v, "title", 255),
+  story: (v: unknown) => requireString(v, "story"),
+  objective: (v: unknown) => requireString(v, "objective"),
+  constraints: (v: unknown) => stringArray(v, "constraints"),
+  success_criteria: (v: unknown) => stringArray(v, "success_criteria"),
+  difficulty: (v: unknown) => oneOf(v, "difficulty", DIFFICULTIES),
+  banner_image_url: (v: unknown) => optionalMediaUrl(v, "banner_image_url"),
+  setup_image_url: (v: unknown) => optionalMediaUrl(v, "setup_image_url"),
+  hint1: (v: unknown) => optionalString(v, "hint1"),
+  hint2: (v: unknown) => optionalString(v, "hint2"),
+} as const;
 
-  // Handle preflight
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers });
-  }
+type Field = keyof typeof FIELDS;
+const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 
-  try {
-    // GET - Fetch missions
+export default async (req: Request) =>
+  handle("missions", async () => {
+    // Reading missions is for the family; changing them is for Thomas.
+    const denied = await authorize(
+      req,
+      req.method === "GET" ? "family" : "admin",
+    );
+    if (denied) return denied;
+
+    const sql = neon(process.env.DATABASE_URL!);
+    const url = new URL(req.url);
+
     if (req.method === "GET") {
-      const current = url.searchParams.get("current");
       const id = url.searchParams.get("id");
 
       if (id) {
-        // Get single mission with submissions
-        const missions = await sql`
-          SELECT * FROM missions WHERE id = ${parseInt(id)}
-        `;
+        const missionId = requireId(id);
+        const missions =
+          await sql`SELECT * FROM missions WHERE id = ${missionId}`;
         if (missions.length === 0) {
-          return new Response(JSON.stringify({ error: "Mission not found" }), {
-            status: 404,
-            headers,
-          });
+          return errorResponse(404, "Mission not found");
         }
         const submissions = await sql`
-          SELECT * FROM submissions WHERE mission_id = ${parseInt(
-            id
-          )} ORDER BY submitted_at DESC
+          SELECT * FROM submissions
+          WHERE mission_id = ${missionId}
+          ORDER BY submitted_at DESC
         `;
-        return new Response(JSON.stringify({ ...missions[0], submissions }), {
-          headers,
-        });
+        return json({ ...missions[0], submissions });
       }
 
-      if (current === "true") {
-        // Get current mission (first mission without an approved submission)
+      if (url.searchParams.get("current") === "true") {
+        // The current mission is the oldest one without an approved submission.
         const missions = await sql`
           SELECT m.* FROM missions m
           WHERE NOT EXISTS (
@@ -56,149 +71,65 @@ export default async (req: Request) => {
           ORDER BY m.created_at ASC
           LIMIT 1
         `;
-        if (missions.length === 0) {
-          // All missions have approved submissions - no current mission
-          return new Response(JSON.stringify(null), { headers });
-        }
-        return new Response(JSON.stringify(missions[0]), { headers });
+        return json(missions[0] ?? null);
       }
 
-      // Get all missions with their submissions
-      const missions = await sql`
-        SELECT * FROM missions ORDER BY created_at DESC
-      `;
-      const submissions = await sql`
-        SELECT * FROM submissions ORDER BY submitted_at DESC
-      `;
-
-      // Group submissions by mission
-      const missionsWithSubmissions = missions.map((mission) => ({
-        ...mission,
-        submissions: submissions.filter((s) => s.mission_id === mission.id),
-      }));
-
-      return new Response(JSON.stringify(missionsWithSubmissions), { headers });
+      const missions =
+        await sql`SELECT * FROM missions ORDER BY created_at DESC`;
+      const submissions =
+        await sql`SELECT * FROM submissions ORDER BY submitted_at DESC`;
+      return json(
+        missions.map((mission) => ({
+          ...mission,
+          submissions: submissions.filter((s) => s.mission_id === mission.id),
+        })),
+      );
     }
 
-    // POST - Create mission
     if (req.method === "POST") {
-      const body = await req.json();
-      const {
-        title,
-        story,
-        objective,
-        constraints,
-        success_criteria,
-        difficulty,
-        banner_image_url,
-        setup_image_url,
-        hint1,
-        hint2,
-      } = body;
+      const body = await readJson(req);
+      const m = Object.fromEntries(
+        FIELD_NAMES.map((field) => [field, FIELDS[field](body[field])]),
+      ) as { [F in Field]: ReturnType<(typeof FIELDS)[F]> };
 
       const result = await sql`
         INSERT INTO missions (title, story, objective, constraints, success_criteria, difficulty, banner_image_url, setup_image_url, hint1, hint2)
-        VALUES (${title}, ${story}, ${objective}, ${constraints}, ${success_criteria}, ${difficulty}, ${
-        banner_image_url || null
-      }, ${setup_image_url || null}, ${hint1 || null}, ${hint2 || null})
+        VALUES (${m.title}, ${m.story}, ${m.objective}, ${m.constraints}, ${m.success_criteria}, ${m.difficulty}, ${m.banner_image_url}, ${m.setup_image_url}, ${m.hint1}, ${m.hint2})
         RETURNING *
       `;
-
-      return new Response(JSON.stringify(result[0]), { status: 201, headers });
+      return json(result[0], 201);
     }
 
-    // PATCH - Update mission
     if (req.method === "PATCH") {
-      const body = await req.json();
-      const { id, ...updates } = body;
+      const body = await readJson(req);
+      const id = requireId(body.id);
 
-      if (!id) {
-        return new Response(JSON.stringify({ error: "Mission ID required" }), {
-          status: 400,
-          headers,
-        });
+      // Only the fields present in the body are updated.
+      const updates = FIELD_NAMES.filter((field) => body[field] !== undefined);
+      if (updates.length === 0) {
+        return errorResponse(400, "No valid fields to update");
       }
+      const values = updates.map((field) => FIELDS[field](body[field]));
+      const setClause = updates
+        .map((field, index) => `${field} = $${index + 1}`)
+        .join(", ");
 
-      // Build dynamic update query
-      const setClauses: string[] = [];
-      const values: unknown[] = [];
-      let paramIndex = 1;
-
-      const allowedFields = [
-        "title",
-        "story",
-        "objective",
-        "constraints",
-        "success_criteria",
-        "difficulty",
-        "banner_image_url",
-        "setup_image_url",
-        "hint1",
-        "hint2",
-      ];
-
-      for (const field of allowedFields) {
-        if (updates[field] !== undefined) {
-          setClauses.push(`${field} = $${paramIndex}`);
-          values.push(updates[field]);
-          paramIndex++;
-        }
+      const result = await sql.query(
+        `UPDATE missions SET ${setClause} WHERE id = $${updates.length + 1} RETURNING *`,
+        [...values, id],
+      );
+      if (result.length === 0) {
+        return errorResponse(404, "Mission not found");
       }
-
-      if (setClauses.length === 0) {
-        return new Response(
-          JSON.stringify({ error: "No valid fields to update" }),
-          {
-            status: 400,
-            headers,
-          }
-        );
-      }
-
-      values.push(id);
-      const query = `UPDATE missions SET ${setClauses.join(
-        ", "
-      )} WHERE id = $${paramIndex} RETURNING *`;
-      const result = await pool.query(query, values);
-
-      if (result.rows.length === 0) {
-        return new Response(JSON.stringify({ error: "Mission not found" }), {
-          status: 404,
-          headers,
-        });
-      }
-
-      return new Response(JSON.stringify(result.rows[0]), { headers });
+      return json(result[0]);
     }
 
-    // DELETE - Delete mission
     if (req.method === "DELETE") {
-      const body = await req.json();
-      const { id } = body;
-
-      if (!id) {
-        return new Response(JSON.stringify({ error: "Mission ID required" }), {
-          status: 400,
-          headers,
-        });
-      }
-
+      const body = await readJson(req);
+      const id = requireId(body.id);
       await sql`DELETE FROM missions WHERE id = ${id}`;
-      return new Response(JSON.stringify({ success: true }), { headers });
+      return json({ success: true });
     }
 
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers,
-    });
-  } catch (error) {
-    console.error("Database error:", error);
-    return new Response(
-      JSON.stringify({
-        error: "Internal server error",
-        details: String(error),
-      }),
-      { status: 500, headers }
-    );
-  }
-};
+    return errorResponse(405, "Method not allowed");
+  });

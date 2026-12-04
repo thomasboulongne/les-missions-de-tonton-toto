@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import sharp from "sharp";
+import { authorize } from "../lib/auth";
 
 // Supported image formats for transformation
 const TRANSFORMABLE_TYPES = [
@@ -37,7 +38,7 @@ interface TransformOptions {
 
 function parseTransformOptions(
   url: URL,
-  acceptHeader: string | null
+  acceptHeader: string | null,
 ): TransformOptions {
   const params = url.searchParams;
 
@@ -88,7 +89,7 @@ function parseTransformOptions(
 
 function generateCacheKey(
   originalKey: string,
-  options: TransformOptions
+  options: TransformOptions,
 ): string {
   const parts = [originalKey];
 
@@ -112,13 +113,17 @@ function needsTransformation(options: TransformOptions): boolean {
 }
 
 export default async (req: Request) => {
+  // Uploaded media are the nephew's photos and videos: family only.
+  const denied = await authorize(req, "family");
+  if (denied) return denied;
+
   const startTime = performance.now();
   const requestId = Math.random().toString(36).substring(2, 8);
   const log = (message: string, data?: Record<string, unknown>) => {
     const elapsed = (performance.now() - startTime).toFixed(1);
     console.log(
       `[${requestId}] [${elapsed}ms] ${message}`,
-      data ? JSON.stringify(data) : ""
+      data ? JSON.stringify(data) : "",
     );
   };
 
@@ -192,8 +197,8 @@ export default async (req: Request) => {
             status: 200,
             headers: {
               "Content-Type": cachedContentType,
-              "Cache-Control": "public, max-age=31536000, immutable",
-              "Access-Control-Allow-Origin": "*",
+              // private: browsers may cache, shared caches (the CDN) must not.
+              "Cache-Control": "private, max-age=31536000, immutable",
               "X-Cache": "HIT",
             },
           });
@@ -211,7 +216,7 @@ export default async (req: Request) => {
       key,
       {
         type: "arrayBuffer",
-      }
+      },
     );
     const fetchDuration = (performance.now() - fetchStart).toFixed(1);
 
@@ -236,8 +241,8 @@ export default async (req: Request) => {
         status: 200,
         headers: {
           "Content-Type": contentType,
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "Access-Control-Allow-Origin": "*",
+          // private: browsers may cache, shared caches (the CDN) must not.
+          "Cache-Control": "private, max-age=31536000, immutable",
         },
       });
     }
@@ -249,8 +254,8 @@ export default async (req: Request) => {
         status: 200,
         headers: {
           "Content-Type": contentType,
-          "Cache-Control": "public, max-age=31536000, immutable",
-          "Access-Control-Allow-Origin": "*",
+          // private: browsers may cache, shared caches (the CDN) must not.
+          "Cache-Control": "private, max-age=31536000, immutable",
         },
       });
     }
@@ -315,7 +320,7 @@ export default async (req: Request) => {
     // Convert Buffer to ArrayBuffer for Response and blob store compatibility
     const transformedArrayBuffer = transformedBuffer.buffer.slice(
       transformedBuffer.byteOffset,
-      transformedBuffer.byteOffset + transformedBuffer.byteLength
+      transformedBuffer.byteOffset + transformedBuffer.byteLength,
     ) as ArrayBuffer;
 
     log("💾 Caching transformed image", { cacheKey });
@@ -337,8 +342,8 @@ export default async (req: Request) => {
       status: 200,
       headers: {
         "Content-Type": outputContentType,
-        "Cache-Control": "public, max-age=31536000, immutable",
-        "Access-Control-Allow-Origin": "*",
+        // private: browsers may cache, shared caches (the CDN) must not.
+        "Cache-Control": "private, max-age=31536000, immutable",
         "X-Cache": "MISS",
       },
     });

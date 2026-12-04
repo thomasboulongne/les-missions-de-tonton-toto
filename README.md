@@ -40,6 +40,16 @@ npx netlify dev
 2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`)
 3. Exécuter le script SQL dans `db/schema.sql` pour créer les tables
 
+## Accès et mots de passe
+
+Le site est protégé par deux secrets, à ajouter dans les variables d'environnement Netlify (Site configuration > Environment variables), puis redéployer :
+
+- `ADMIN_PASSWORD` : le mot de passe de Tonton Toto pour `/admin` (créer et modifier les missions, valider les soumissions). Sans cette variable, personne ne peut se connecter à l'administration.
+- `FAMILY_CODE` : le code secret que l'enfant tape une fois sur sa tablette. Il protège les missions, les soumissions, les photos et les vidéos. Les majuscules et les espaces autour sont ignorés. Choisir au moins 6 caractères. Sans cette variable, le côté enfant reste ouvert à toute personne qui a le lien (l'administration affiche un avertissement).
+- `SESSION_SECRET` (optionnel) : clé qui signe les cookies de connexion. Si elle est absente, une clé aléatoire est générée une fois et gardée dans Netlify Blobs.
+
+Changer `ADMIN_PASSWORD` ou `FAMILY_CODE` déconnecte tous les appareils qui utilisaient l'ancienne valeur. Après 10 essais ratés en 15 minutes, une adresse IP doit attendre avant de réessayer.
+
 ## Configuration des notifications push
 
 Pour activer les notifications push (informer l'enfant quand sa mission est validée) :
@@ -57,6 +67,17 @@ Pour activer les notifications push (informer l'enfant quand sa mission est vali
    - `VAPID_SUBJECT` : une URL mailto (ex: `mailto:tonton@example.com`)
 
 3. Les notifications fonctionneront automatiquement sur les navigateurs compatibles (Chrome, Edge, Firefox)
+
+## Tests
+
+```bash
+npm run lint      # ESLint
+npm run build     # vérification des types + build de production
+npm test          # tests unitaires (Vitest) : authentification, validation, contrôle d'accès des fonctions
+npm run test:e2e  # tests Playwright sur le build de production, avec une API simulée
+```
+
+La CI GitHub Actions lance tout cela sur chaque pull request.
 
 ## Déploiement sur Netlify
 
@@ -124,6 +145,11 @@ db/
 | `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push                              |
 | `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |
+| `/.netlify/functions/auth`                             | GET     | Qui est connecté (enfant, admin, personne)                    |
+| `/.netlify/functions/auth`                             | POST    | Se connecter avec le code famille ou le mot de passe admin    |
+| `/.netlify/functions/auth`                             | DELETE  | Se déconnecter                                                |
+
+Les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin) ; créer, modifier ou supprimer une mission et valider une soumission demandent la connexion admin.
 
 ## Licence
 

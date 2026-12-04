@@ -17,7 +17,7 @@ export const mission: Mission = {
 };
 
 export function review(
-  overrides: Partial<SubmissionWithMission> = {}
+  overrides: Partial<SubmissionWithMission> = {},
 ): SubmissionWithMission {
   return {
     id: 1,
@@ -36,23 +36,41 @@ export function review(
   };
 }
 
+export interface MockSession {
+  role: "admin" | "kid" | null;
+  familyCodeRequired: boolean;
+  adminConfigured: boolean;
+}
+
 interface MockApi {
+  session?: MockSession;
   current?: Mission | null;
   unread?: SubmissionWithMission[];
   submissions?: SubmissionWithMission[];
   all?: unknown[];
 }
 
+export const kidSession: MockSession = {
+  role: "kid",
+  familyCodeRequired: true,
+  adminConfigured: true,
+};
+
 export async function mockApi(page: Page, api: MockApi) {
   await page.route("**/.netlify/functions/**", (route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.split("/").pop();
     let body: unknown = null;
-    if (path === "missions" && url.searchParams.get("current")) {
+    if (path === "auth") {
+      body = api.session ?? kidSession;
+    } else if (path === "missions" && url.searchParams.get("current")) {
       body = api.current ?? null;
     } else if (path === "missions") {
       body = api.all ?? [];
-    } else if (path === "submissions" && url.searchParams.has("reviewed_since")) {
+    } else if (
+      path === "submissions" &&
+      url.searchParams.has("reviewed_since")
+    ) {
       body = api.unread ?? [];
     } else if (path === "submissions") {
       body = api.submissions ?? [];

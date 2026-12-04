@@ -1,6 +1,14 @@
-import type { Context } from "@netlify/functions";
 import { neon } from "@neondatabase/serverless";
 import webpush from "web-push";
+import { authorize } from "../lib/auth";
+import { errorResponse, handle, json, readJson } from "../lib/http";
+import {
+  oneOf,
+  optionalMediaUrl,
+  optionalString,
+  requireId,
+  requireString,
+} from "../lib/validate";
 
 // Module-level log - if you don't see this, imports are failing
 console.log("📦 Submissions module loaded", {
@@ -21,7 +29,7 @@ if (
     webpush.setVapidDetails(
       process.env.VAPID_SUBJECT,
       process.env.VAPID_PUBLIC_KEY,
-      process.env.VAPID_PRIVATE_KEY
+      process.env.VAPID_PRIVATE_KEY,
     );
     console.log("✅ VAPID configured successfully");
   } catch (err) {
@@ -48,7 +56,7 @@ function getPushServiceType(endpoint: string): string {
 async function sendPushNotifications(
   sql: ReturnType<typeof neon<false, false>>,
   title: string,
-  body: string
+  body: string,
 ) {
   console.log("🔔 sendPushNotifications called", { title, body });
 
@@ -95,7 +103,7 @@ async function sendPushNotifications(
         console.log(
           `🚀 [${index + 1}/${
             subscriptions.length
-          }] Sending to ${serviceType}...`
+          }] Sending to ${serviceType}...`,
         );
 
         try {
@@ -107,7 +115,7 @@ async function sendPushNotifications(
                 auth: sub.auth,
               },
             },
-            payload
+            payload,
           );
 
           console.log(`✅ [${index + 1}] Success!`, {
@@ -138,96 +146,58 @@ async function sendPushNotifications(
             webPushError.statusCode === 410
           ) {
             console.log(
-              `🗑️ Removing expired/invalid subscription (${webPushError.statusCode})`
+              `🗑️ Removing expired/invalid subscription (${webPushError.statusCode})`,
             );
             await sql`DELETE FROM push_subscriptions WHERE endpoint = ${sub.endpoint}`;
           }
 
           throw error;
         }
-      })
+      }),
     );
 
     // Summary
     const succeeded = results.filter((r) => r.status === "fulfilled").length;
     const failed = results.filter((r) => r.status === "rejected").length;
     console.log(
-      `📊 Push notification summary: ${succeeded} succeeded, ${failed} failed`
+      `📊 Push notification summary: ${succeeded} succeeded, ${failed} failed`,
     );
   } catch (error) {
     console.error("❌ Error in sendPushNotifications:", error);
   }
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export default async (req: Request, _context: Context) => {
-  const startTime = performance.now();
-  const requestId = Math.random().toString(36).substring(2, 8);
-  const log = (message: string, data?: Record<string, unknown>) => {
-    const elapsed = (performance.now() - startTime).toFixed(1);
-    console.log(
-      `[${requestId}] [${elapsed}ms] ${message}`,
-      data ? JSON.stringify(data) : ""
+const STATUSES = ["pending", "approved", "needs_work"] as const;
+
+export default async (req: Request) =>
+  handle("submissions", async () => {
+    // The nephew reads and sends submissions; only Thomas reviews them.
+    const denied = await authorize(
+      req,
+      req.method === "PATCH" ? "admin" : "family",
     );
-  };
+    if (denied) return denied;
 
-  const url = new URL(req.url);
-  log("📥 Request received", {
-    method: req.method,
-    path: url.pathname,
-    query: url.search,
-  });
+    const sql = neon(process.env.DATABASE_URL!);
+    const url = new URL(req.url);
 
-  // CORS headers
-  const headers = {
-    "Content-Type": "application/json",
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type",
-  };
-
-  // Handle preflight
-  if (req.method === "OPTIONS") {
-    log("✅ OPTIONS preflight");
-    return new Response(null, { status: 204, headers });
-  }
-
-  // Check DATABASE_URL
-  if (!process.env.DATABASE_URL) {
-    log("❌ DATABASE_URL not configured");
-    return new Response(JSON.stringify({ error: "Database not configured" }), {
-      status: 500,
-      headers,
-    });
-  }
-
-  log("🔌 Connecting to database...");
-  const sql = neon(process.env.DATABASE_URL);
-
-  try {
-    // GET - Fetch submissions
     if (req.method === "GET") {
       const missionId = url.searchParams.get("mission_id");
       const unreviewed = url.searchParams.get("unreviewed");
       const reviewedSince = url.searchParams.get("reviewed_since");
 
-      log("📖 GET submissions", { missionId, unreviewed, reviewedSince });
-
       if (missionId) {
-        log("🔍 Fetching by mission_id");
         const submissions = await sql`
           SELECT s.*, m.title as mission_title
           FROM submissions s
           JOIN missions m ON s.mission_id = m.id
-          WHERE s.mission_id = ${parseInt(missionId)}
+          WHERE s.mission_id = ${requireId(missionId, "mission_id")}
           ORDER BY s.submitted_at DESC
         `;
-        log("✅ Found submissions", { count: submissions.length });
-        return new Response(JSON.stringify(submissions), { headers });
+        return json(submissions);
       }
 
       if (unreviewed === "true") {
-        log("🔍 Fetching unreviewed (pending)");
         const submissions = await sql`
           SELECT s.*, m.title as mission_title
           FROM submissions s
@@ -235,177 +205,102 @@ export default async (req: Request, _context: Context) => {
           WHERE s.status = 'pending'
           ORDER BY s.submitted_at DESC
         `;
-        log("✅ Found pending submissions", { count: submissions.length });
-        return new Response(JSON.stringify(submissions), { headers });
+        return json(submissions);
       }
 
       if (reviewedSince) {
-        log("🔍 Fetching reviewed since", { reviewedSince });
+        const since = new Date(reviewedSince);
+        if (Number.isNaN(since.getTime())) {
+          return errorResponse(400, "reviewed_since must be a date");
+        }
         const submissions = await sql`
           SELECT s.*, m.title as mission_title
           FROM submissions s
           JOIN missions m ON s.mission_id = m.id
-          WHERE s.reviewed_at > ${reviewedSince}
+          WHERE s.reviewed_at > ${since.toISOString()}
           ORDER BY s.reviewed_at DESC
         `;
-        log("✅ Found reviewed submissions", { count: submissions.length });
-        return new Response(JSON.stringify(submissions), { headers });
+        return json(submissions);
       }
 
-      // Get all submissions
-      log("🔍 Fetching all submissions");
       const submissions = await sql`
         SELECT s.*, m.title as mission_title
         FROM submissions s
         JOIN missions m ON s.mission_id = m.id
         ORDER BY s.submitted_at DESC
       `;
-      log("✅ Found all submissions", { count: submissions.length });
-      return new Response(JSON.stringify(submissions), { headers });
+      return json(submissions);
     }
 
-    // POST - Create submission
     if (req.method === "POST") {
-      log("📝 POST - Creating submission");
-      const body = await req.json();
-      log("📦 Request body", {
-        mission_id: body.mission_id,
-        hasWhatHappened: !!body.what_happened,
-      });
-      const {
-        mission_id,
-        what_happened,
-        what_was_hard,
-        media_url,
-        media_url_2,
-      } = body;
+      const body = await readJson(req);
+      const missionId = requireId(body.mission_id, "mission_id");
+      const whatHappened = requireString(
+        body.what_happened,
+        "what_happened",
+        5_000,
+      );
+      const whatWasHard = optionalString(
+        body.what_was_hard,
+        "what_was_hard",
+        5_000,
+      );
+      const mediaUrl = optionalMediaUrl(body.media_url, "media_url");
+      const mediaUrl2 = optionalMediaUrl(body.media_url_2, "media_url_2");
 
-      if (!mission_id || !what_happened) {
-        log("❌ Validation failed - missing required fields");
-        return new Response(
-          JSON.stringify({
-            error: "mission_id and what_happened are required",
-          }),
-          { status: 400, headers }
-        );
-      }
-
-      log("💾 Inserting submission...");
       const result = await sql`
         INSERT INTO submissions (mission_id, what_happened, what_was_hard, media_url, media_url_2, status)
-        VALUES (${mission_id}, ${what_happened}, ${what_was_hard || null}, ${media_url || null}, ${media_url_2 || null}, 'pending')
+        VALUES (${missionId}, ${whatHappened}, ${whatWasHard}, ${mediaUrl}, ${mediaUrl2}, 'pending')
         RETURNING *
       `;
-      log("✅ Submission created", { id: result[0]?.id });
-
-      return new Response(JSON.stringify(result[0]), { status: 201, headers });
+      return json(result[0], 201);
     }
 
-    // PATCH - Review submission
     if (req.method === "PATCH") {
-      log("✏️ PATCH - Reviewing submission");
-      const body = await req.json();
-      log("📦 Request body", { id: body.id, status: body.status });
-      const { id, status, review_notes } = body;
+      const body = await readJson(req);
+      const id = requireId(body.id);
+      const status =
+        body.status === undefined
+          ? "pending"
+          : oneOf(body.status, "status", STATUSES);
+      const reviewNotes = optionalString(
+        body.review_notes,
+        "review_notes",
+        5_000,
+      );
 
-      if (!id) {
-        log("❌ Validation failed - missing id");
-        return new Response(
-          JSON.stringify({ error: "Submission ID required" }),
-          {
-            status: 400,
-            headers,
-          }
-        );
-      }
-
-      // Validate status if provided
-      if (status && !["pending", "approved", "needs_work"].includes(status)) {
-        log("❌ Validation failed - invalid status", { status });
-        return new Response(
-          JSON.stringify({
-            error: "Invalid status. Must be pending, approved, or needs_work",
-          }),
-          { status: 400, headers }
-        );
-      }
-
-      // Build update based on what's provided
       const isReviewing = status === "approved" || status === "needs_work";
-      const reviewed = isReviewing;
       const reviewedAt = isReviewing ? new Date().toISOString() : null;
 
-      log("💾 Updating submission...", { id, status, reviewed, reviewedAt });
       const result = await sql`
         UPDATE submissions
         SET
-          reviewed = ${reviewed},
-          review_notes = ${review_notes || null},
-          status = ${status || "pending"},
+          reviewed = ${isReviewing},
+          review_notes = ${reviewNotes},
+          status = ${status},
           reviewed_at = ${reviewedAt}
         WHERE id = ${id}
         RETURNING *, (SELECT title FROM missions WHERE id = submissions.mission_id) as mission_title
       `;
-
       if (result.length === 0) {
-        log("❌ Submission not found", { id });
-        return new Response(JSON.stringify({ error: "Submission not found" }), {
-          status: 404,
-          headers,
-        });
+        return errorResponse(404, "Submission not found");
       }
-
       const submission = result[0];
-      log("✅ Submission updated", {
-        id: submission.id,
-        status: submission.status,
-      });
 
-      // Send push notification if status changed to approved or needs_work
       if (isReviewing) {
-        const notificationTitle =
+        const title =
           status === "approved"
             ? "🎉 Mission validée !"
             : "💪 Tonton Toto a répondu";
-
-        const notificationBody =
+        const message =
           status === "approved"
             ? `Bravo pour "${submission.mission_title}" !`
             : `Jette un œil aux conseils pour "${submission.mission_title}"`;
-
-        log("📣 Starting push notification process...", {
-          title: notificationTitle,
-          body: notificationBody,
-        });
-
-        // Await the push notifications so logs are captured
-        try {
-          await sendPushNotifications(sql, notificationTitle, notificationBody);
-          log("✅ Push notification process completed");
-        } catch (err) {
-          log("❌ Push notification process failed", { error: String(err) });
-        }
+        await sendPushNotifications(sql, title, message);
       }
 
-      return new Response(JSON.stringify(submission), { headers });
+      return json(submission);
     }
 
-    log("❌ Method not allowed", { method: req.method });
-    return new Response(JSON.stringify({ error: "Method not allowed" }), {
-      status: 405,
-      headers,
-    });
-  } catch (error) {
-    log("❌ Error in handler", {
-      error: String(error),
-      stack: (error as Error).stack,
-    });
-    return new Response(
-      JSON.stringify({
-        error: "Internal server error",
-        details: String(error),
-      }),
-      { status: 500, headers }
-    );
-  }
-};
+    return errorResponse(405, "Method not allowed");
+  });
