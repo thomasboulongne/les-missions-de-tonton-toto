@@ -198,7 +198,7 @@ export const GeneratedMissionSchema = z.object({
   tonton_note: z
     .string()
     .describe(
-      "Pour Tonton seulement : l'installation, le piège classique, une idée bonus.",
+      "Pour Tonton seulement, en le tutoyant : l'installation, le piège classique, une idée bonus.",
     ),
   why: z
     .string()
@@ -279,7 +279,7 @@ export function systemPrompt(): string {
 
   return `You invent programming missions for an 8-year-old French boy who is learning to program his mBot2 robot with mBlock 5 (block coding, with the interface in French). His uncle, Tonton Toto (Thomas), gives him one mission at a time through a family web app. The boy reads the mission on his own, builds the program, films the robot and sends the video. Thomas then approves it or asks him to try again. A mission that is too hard, unclear or impossible with his robot makes him give up, so every mission must be doable, clear and fun.
 
-Write everything in French. The mission itself is read by an 8-year-old on his own: short sentences, simple words, "tu". The tonton_note and why fields are for Thomas, an adult.
+Write everything in French. The mission itself is read by an 8-year-old on his own: short sentences, simple words, "tu". The tonton_note and why fields are for Thomas, an adult: address him as "tu", like the rest of the app ("Laisse-le mesurer", "demande-lui…").
 
 # Writing rules
 ${rules}

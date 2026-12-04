@@ -74,7 +74,7 @@ const generated: GeneratedMission = {
   success_criteria: ["Il s'arrête avant le gobelet.", "Il joue un son."],
   hint1: "Pense au radar.",
   hint2: "« avancer à 50 tr/min », puis « attendre jusqu'à ».",
-  tonton_note: "Testez sur le carrelage.",
+  tonton_note: "Teste sur le carrelage.",
   why: "Il a réussi le radar.",
 };
 

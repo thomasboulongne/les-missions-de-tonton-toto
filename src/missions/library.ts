@@ -58,7 +58,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Emboîte trois blocs l'un sous l'autre : « lorsque le bouton A est pressé », puis « afficher le texte bonjour », puis « mettre la LED tous en vert ». Change le texte, et clique sur la couleur pour choisir le vert.",
     tonton_note:
-      "Première fois : aide-le à relier le robot (câble USB ou Bluetooth), à choisir l'appareil CyberPi et à ajouter l'extension mBot2 dans mBlock. Montrez la différence entre « En direct » (le robot reste relié) et « Téléverser » (le programme part dans le robot). Bonus : le bouton B dit \"Bonne nuit !\" et éteint les lumières.",
+      "Première fois : aide-le à relier le robot (câble USB ou Bluetooth), à choisir l'appareil CyberPi et à ajouter l'extension mBot2 dans mBlock. Montre-lui la différence entre « En direct » (le robot reste relié) et « Téléverser » (le programme part dans le robot). Bonus : le bouton B dit \"Bonne nuit !\" et éteint les lumières.",
   },
   {
     slug: "l-aller-retour",
@@ -90,7 +90,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Sous « lorsque le bouton A est pressé », il te faut 3 blocs : « avancer 50 cm jusqu'à la fin », « attendre 2 secs », puis le même bloc qu'au début, en choisissant reculer dans son menu.",
     tonton_note:
-      "Si le robot ne revient pas exactement au départ, c'est normal : les roues glissent un peu. Profitez-en pour comparer le carrelage et le tapis. Bonus : ses lumières clignotent en rouge pendant qu'il attend.",
+      "Si le robot ne revient pas exactement au départ, c'est normal : les roues glissent un peu. Profites-en pour comparer le carrelage et le tapis avec lui. Bonus : ses lumières clignotent en rouge pendant qu'il attend.",
   },
   {
     slug: "le-carre-du-jardin",
@@ -121,7 +121,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Un côté, c'est « avancer 50 cm jusqu'à la fin » puis « tourner à droite 90 ° jusqu'à la fin ». Mets ces deux blocs 4 fois l'un sous l'autre (clic droit puis Dupliquer, pour aller plus vite).",
     tonton_note:
-      "Si le carré tourne de travers, le robot tourne un peu trop ou pas assez : essayez 88 ou 92 degrés et parlez-en, c'est de la vraie robotique ! Gardez cette mission en tête : au chapitre des boucles, il refait ce carré en 4 blocs au lieu de 9. Bonus : un carré dans l'autre sens.",
+      "Si le carré tourne de travers, le robot tourne un peu trop ou pas assez : fais-lui essayer 88 ou 92 degrés et parles-en avec lui, c'est de la vraie robotique ! Garde cette mission en tête : au chapitre des boucles, il refait ce carré en 4 blocs au lieu de 9. Bonus : un carré dans l'autre sens.",
   },
   {
     slug: "la-carte-au-tresor",
@@ -153,7 +153,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Les blocs du chemin : « avancer 20 cm jusqu'à la fin » (change les centimètres à chaque fois), « tourner à droite 90 ° jusqu'à la fin » et « tourner à gauche 90 ° jusqu'à la fin ». Il en faut 5 en tout. Pour fêter : « jouer l'animation LED Arc-en-ciel jusqu'à la fin ».",
     tonton_note:
-      "C'est la version sans capteur de La Carte au Trésor : seulement des déplacements. Laisse-le mesurer et poser la croix lui-même. Bonus : il dessine sa propre carte, et c'est Tonton qui programme le chemin !",
+      "C'est la version sans capteur de La Carte au Trésor : seulement des déplacements. Laisse-le mesurer et poser la croix lui-même. Bonus : il dessine sa propre carte, et c'est toi qui programmes le chemin !",
   },
 
   // -------------------------------------------------------------------
@@ -299,7 +299,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Mets « avancer 50 cm jusqu'à la fin » et « tourner à droite 90 ° jusqu'à la fin » à l'intérieur de « répéter 10 ». Combien de fois faut-il répéter pour faire un carré ?",
     tonton_note:
-      "C'est le moment de dire le mot « boucle ». Demandez-lui de compter les blocs avant (9 avec le départ) et après (4). Bonus : un carré deux fois plus grand en ne changeant qu'un seul nombre.",
+      "C'est le moment de dire le mot « boucle ». Demande-lui de compter les blocs avant (9 avec le départ) et après (4). Bonus : un carré deux fois plus grand en ne changeant qu'un seul nombre.",
   },
   {
     slug: "le-gyrophare-des-pompiers",
@@ -327,7 +327,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « pour toujours » : « mettre la LED tous en bleu », « jouer la fréquence 700 Hz pendant 0.5 secondes », puis la même chose en rouge avec une fréquence plus aiguë. Pour arrêter : « lorsque le bouton B est pressé » puis « arrêt tout ».",
     tonton_note:
-      "La fréquence, c'est la hauteur du son : plus le nombre est grand, plus c'est aigu. Pensez à « régler le volume à 30 % » pour les oreilles de la maison ! Bonus : le camion avance et recule pendant que le gyrophare tourne.",
+      "La fréquence, c'est la hauteur du son : plus le nombre est grand, plus c'est aigu. Pense à « régler le volume à 30 % » pour les oreilles de la maison ! Bonus : le camion avance et recule pendant que le gyrophare tourne.",
   },
   {
     slug: "le-robot-danseur",
@@ -356,7 +356,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « répéter 4 », mets par exemple « tourner à gauche à 50 tr/min pendant 1 secondes », « tourner à droite à 50 tr/min pendant 1 secondes », « avancer à 50 tr/min pendant 1 secondes », « reculer à 50 tr/min pendant 1 secondes » et « jouer la note 60 pendant 0.25 temps ».",
     tonton_note:
-      "Mission costaud : il combine boucle, mouvements et son. Laissez-le filmer la danse avec sa musique préférée en fond. Bonus : un grand final après la boucle (un tour complet et l'animation Arc-en-ciel).",
+      "Mission costaud : il combine boucle, mouvements et son. Laisse-le filmer la danse avec sa musique préférée en fond. Bonus : un grand final après la boucle (un tour complet et l'animation Arc-en-ciel).",
   },
   {
     slug: "les-formes-secretes",
@@ -443,7 +443,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "« avancer à 50 tr/min » (celui qui roule sans fin), puis « attendre jusqu'à » avec, dedans, « capteur ultrason 1 : distance jusqu'à l'objet (cm) » « < » 15, puis « arrêter le moteur encodeur tout ».",
     tonton_note:
-      "Le piège classique : « avancer 100 cm jusqu'à la fin » bloque le programme, le robot ne regarde pas son capteur pendant qu'il roule. Il faut le bloc qui roule sans fin, puis attendre. S'il s'arrête trop tard, il roule trop vite : essayez 30 tr/min. Bonus : il recule de 10 cm et fait demi-tour.",
+      "Le piège classique : « avancer 100 cm jusqu'à la fin » bloque le programme, le robot ne regarde pas son capteur pendant qu'il roule. Il faut le bloc qui roule sans fin, puis attendre. S'il s'arrête trop tard, il roule trop vite : fais-lui essayer 30 tr/min. Bonus : il recule de 10 cm et fait demi-tour.",
   },
   {
     slug: "le-gardien-du-gateau",
@@ -471,7 +471,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « pour toujours », mets « si alors sinon ». Comme condition : « capteur ultrason 1 : distance jusqu'à l'objet (cm) » « < » 20. Dans le si : « mettre la LED tous en rouge » et « jouer la fréquence 700 Hz pendant 0.2 secondes ». Dans le sinon : « mettre la LED tous en vert ».",
     tonton_note:
-      "Première condition « si … sinon » : demandez-lui de dire la règle à voix haute avant de programmer, puis essayez de voler le gâteau ! Bonus : l'écran affiche \"Pas touche !\" pendant l'alarme.",
+      "Première condition « si … sinon » : demande-lui de dire la règle à voix haute avant de programmer, puis essaie de voler le gâteau ! Bonus : l'écran affiche \"Pas touche !\" pendant l'alarme.",
   },
   {
     slug: "l-explorateur",
@@ -527,7 +527,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « pour toujours » : « si alors sinon » avec la distance « > » 25, alors « avancer à 50 tr/min ». Dans le sinon, un deuxième « si alors sinon » avec la distance « < » 15, alors « reculer à 50 tr/min », et sinon « arrêter le moteur encodeur tout ».",
     tonton_note:
-      "Première fois qu'il met un « si » dans un « si » : dessinez les 3 cas sur papier avant de programmer. Si le robot tremble devant le livre, l'écart entre 15 et 25 est trop petit. Bonus : un petit bip joyeux (il remue la queue) quand il est à la bonne distance.",
+      "Première fois qu'il met un « si » dans un « si » : dessine avec lui les 3 cas sur papier avant de programmer. Si le robot tremble devant le livre, l'écart entre 15 et 25 est trop petit. Bonus : un petit bip joyeux (il remue la queue) quand il est à la bonne distance.",
   },
 
   // -------------------------------------------------------------------
@@ -561,7 +561,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "« avancer à 30 tr/min », puis « attendre jusqu'à » avec « capteur quad RGB 1 sonde (1) R2 détecte ligne ? », puis « arrêter le moteur encodeur tout ». Pour regarder : « tourner à gauche 45 ° jusqu'à la fin », puis à droite de 90 °, puis à gauche de 45 °.",
     tonton_note:
-      "Si le robot ne voit pas la ligne, apprenez-la au capteur : appui double sur le bouton du capteur quad RGB, puis balancez le robot au-dessus de la ligne pendant 2 ou 3 secondes. Roulez doucement (30 tr/min) : trop vite, il la dépasse. Bonus : une deuxième ligne plus loin, où il s'arrête pour de bon avec un klaxon.",
+      "Si le robot ne voit pas la ligne, apprends-la au capteur : appui double sur le bouton du capteur quad RGB, puis balance le robot au-dessus de la ligne pendant 2 ou 3 secondes. Il faut rouler doucement (30 tr/min) : trop vite, il la dépasse. Bonus : une deuxième ligne plus loin, où il s'arrête pour de bon avec un klaxon.",
   },
   {
     slug: "le-detective-des-couleurs",
@@ -620,7 +620,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « pour toujours », un « si alors sinon » par couleur, chacun dans le sinon du précédent. Rouge : « arrêter le moteur encodeur tout » puis « attendre 3 secs ». Vert : « tourner à droite 360 ° jusqu'à la fin ». Bleu : « tourner à droite 180 ° jusqu'à la fin ». Après chaque action, « avancer 20 cm jusqu'à la fin » pour sortir de la feuille. Dans le dernier sinon : « avancer à 50 tr/min ».",
     tonton_note:
-      "La plus longue mission du chapitre : faites-la en deux fois si besoin (d'abord le rouge seul). Sortir de la feuille est le vrai piège : sinon le robot recommence son action à l'infini. Bonus : une couleur de plus, avec une action inventée par lui.",
+      "La plus longue mission du chapitre : fais-la en deux fois si besoin (d'abord le rouge seul). Sortir de la feuille est le vrai piège : sinon le robot recommence son action à l'infini. Bonus : une couleur de plus, avec une action inventée par lui.",
   },
   {
     slug: "le-petit-train",
@@ -651,7 +651,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Dans « pour toujours » : « si alors sinon » avec « capteur quad RGB 1 sonde (3) L1 détecte ligne ? » « et » « pas » « capteur quad RGB 1 sonde (2) R1 détecte ligne ? », alors « tourner à gauche à 30 tr/min ». Dans le sinon, la même chose dans l'autre sens pour tourner à droite. Et dans le dernier sinon : « avancer à 30 tr/min ».",
     tonton_note:
-      "Le suivi de ligne, c'est LE grand classique des robots. Commencez par une ligne droite, puis un grand rond. S'il zigzague trop, baissez la vitesse ; s'il sort dans les virages, ils sont trop serrés. Pour aller plus loin : « capteur quad RGB 1 écart mesuré (-100~100) » dit de combien le robot est décalé. Bonus : une gare (feuille rouge) où le train s'arrête 3 secondes.",
+      "Le suivi de ligne, c'est LE grand classique des robots. Commence par une ligne droite, puis un grand rond. S'il zigzague trop, baisse la vitesse ; s'il sort dans les virages, ils sont trop serrés. Pour aller plus loin : « capteur quad RGB 1 écart mesuré (-100~100) » dit de combien le robot est décalé. Bonus : une gare (feuille rouge) où le train s'arrête 3 secondes.",
   },
 
   // -------------------------------------------------------------------
@@ -738,7 +738,7 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "« définir score à 0 », puis « pour toujours » avec : « attendre jusqu'à » « volume sonore » « > » 50, « ajouter 1 à score », afficher le score, puis « attendre jusqu'à » « volume sonore » « < » 20. Pour la danse : « si alors » avec la variable score « = » 5.",
     tonton_note:
-      "Les nombres 50 et 20 dépendent de la pièce : affichez d'abord le « volume sonore » pour voir ce que donne un clap. Sans le deuxième « attendre jusqu'à », un seul clap compte 10 points ! Bonus : une couleur de lumière différente pour chaque score.",
+      "Les nombres 50 et 20 dépendent de la pièce : fais-lui d'abord afficher le « volume sonore » pour voir ce que donne un clap. Sans le deuxième « attendre jusqu'à », un seul clap compte 10 points ! Bonus : une couleur de lumière différente pour chaque score.",
   },
   {
     slug: "le-jeu-des-reflexes",
@@ -794,6 +794,6 @@ export const MISSION_LIBRARY: MissionIdea[] = [
     hint2:
       "Commence petit : une seule règle, avec « pour toujours » et « si alors sinon ». Quand elle marche, ajoute une deuxième règle. Les grands programmes sont faits de petits morceaux qui marchent.",
     tonton_note:
-      "La mission finale : il devient le maître du jeu. Faites vraiment sa mission, et envoyez-lui une vidéo de Tonton qui essaie ! Vous pouvez ensuite l'ajouter dans l'appli comme une vraie mission.",
+      "La mission finale : il devient le maître du jeu. Fais vraiment sa mission, et envoie-lui une vidéo de toi qui essaies ! Tu peux ensuite l'ajouter dans l'appli comme une vraie mission.",
   },
 ];

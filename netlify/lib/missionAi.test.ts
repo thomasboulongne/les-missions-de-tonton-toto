@@ -29,7 +29,7 @@ const generated: GeneratedMission = {
   success_criteria: ["Il s'arrête avant le gobelet.", "Il joue un son."],
   hint1: "Pense au radar.",
   hint2: "« avancer à 50 tr/min », puis « attendre jusqu'à ».",
-  tonton_note: "Testez sur le carrelage.",
+  tonton_note: "Teste sur le carrelage.",
   why: "Il a réussi le radar, on ajoute l'attente.",
 };
 
@@ -144,6 +144,8 @@ describe("prompts", () => {
     expect(prompt).toContain("Les blocs « … jusqu'à la fin » bloquent le programme");
     for (const mission of MISSION_LIBRARY) expect(prompt).toContain(mission.title);
     expect(prompt).not.toContain('"slug"');
+    // Thomas is "tu" in its notes, like everywhere in the admin.
+    expect(prompt).toContain('address him as "tu"');
     // Stable from call to call, so the API can cache it.
     expect(systemPrompt()).toBe(prompt);
   });
