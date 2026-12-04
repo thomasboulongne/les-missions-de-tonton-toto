@@ -12,6 +12,7 @@ import {
   TextArea,
   Callout,
   SegmentedControl,
+  AlertDialog,
 } from "@radix-ui/themes";
 import { Link } from "react-router-dom";
 import { MissionForm } from "../components/MissionForm";
@@ -64,6 +65,57 @@ function hintsText(count: number): string {
   return count === 1 ? "💡 1 indice utilisé" : `💡 ${count} indices utilisés`;
 }
 
+/** What "Supprimer" takes away with the mission. */
+function deleteWarning(sent: number): string {
+  if (sent === 0) return "Elle sera effacée pour de bon.";
+  return sent === 1
+    ? "Elle sera effacée pour de bon, avec l'envoi de ton neveu."
+    : `Elle sera effacée pour de bon, avec les ${sent} envois de ton neveu.`;
+}
+
+function devices(count: number): string {
+  return `${count} appareil${count > 1 ? "s" : ""}`;
+}
+
+/** A video or photo he sent, as big as the column allows. */
+function SubmissionMedia({ url, label }: { url: string; label: string }) {
+  return (
+    <Box>
+      <Text as="p" size="2" mb="2" weight="bold">
+        {label}
+      </Text>
+      {isVideoUrl(url) ? (
+        <video
+          src={url}
+          controls
+          playsInline
+          preload="metadata"
+          className={styles.media}
+        />
+      ) : (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <OptimizedImage
+            src={url}
+            alt={label}
+            className={styles.media}
+            sizes="(min-width: 900px) 560px, 100vw"
+            widths={[400, 800, 1200]}
+            quality={80}
+            onError={(e) => {
+              (e.target as HTMLImageElement).style.display = "none";
+            }}
+          />
+        </a>
+      )}
+      <Text size="1">
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          🔗 Ouvrir en grand
+        </a>
+      </Text>
+    </Box>
+  );
+}
+
 export function Admin() {
   const { session, refresh } = useSession();
   const [submissions, setSubmissions] = useState<SubmissionWithMission[]>([]);
@@ -85,6 +137,9 @@ export function Admin() {
   // An idea picked to fill the new mission form.
   const [idea, setIdea] = useState<MissionDraft | null>(null);
   const [moving, setMoving] = useState(false);
+  // The mission waiting for "Supprimer" to be confirmed.
+  const [missionToDelete, setMissionToDelete] =
+    useState<MissionWithSubmissions | null>(null);
 
   // `silent` refreshes keep the lists (and the scroll position) on screen.
   const fetchData = useCallback(async (silent = false) => {
@@ -184,7 +239,6 @@ export function Admin() {
     });
 
   const handleDeleteMission = async (id: number) => {
-    if (!confirm("Supprimer cette mission et toutes ses soumissions ?")) return;
     try {
       await deleteMission(id);
       await fetchData(true);
@@ -293,7 +347,7 @@ export function Admin() {
               )}
               {isApproved(mission) && (
                 <Badge color="green" size="1">
-                  ✅ Validée
+                  🎉 Réussie
                 </Badge>
               )}
               {mission.submissions.length > 0 && (
@@ -360,7 +414,7 @@ export function Admin() {
               variant="soft"
               color="red"
               size="1"
-              onClick={() => handleDeleteMission(mission.id)}
+              onClick={() => setMissionToDelete(mission)}
             >
               🗑️ Supprimer
             </Button>
@@ -384,11 +438,11 @@ export function Admin() {
   const getStatusBadge = (status: SubmissionStatus) => {
     switch (status) {
       case "approved":
-        return <Badge color="green">✓ Validé</Badge>;
+        return <Badge color="green">🎉 Validée</Badge>;
       case "needs_work":
         return <Badge color="orange">💪 À retravailler</Badge>;
       default:
-        return <Badge color="gray">⏳ En attente</Badge>;
+        return <Badge color="gray">⏳ À valider</Badge>;
     }
   };
 
@@ -417,19 +471,33 @@ export function Admin() {
         🔧 Administration
       </Heading>
 
-      <Card className={styles.notificationsCard} mb="4">
-        <Heading size="3" mb="2">
-          🔔 Notifications
-        </Heading>
-        <NotificationToggle variant="admin" />
-        {pushDevices && (
-          <Text as="p" size="2" color="gray" mt="2">
-            {pushDevices.kid > 0
-              ? `📱 Ton neveu reçoit les notifications sur ${pushDevices.kid} appareil${pushDevices.kid > 1 ? "s" : ""}.`
-              : "📱 Ton neveu n'a pas encore activé les notifications : il verra tes réponses en ouvrant l'app."}
-          </Text>
-        )}
-      </Card>
+      {/* Once both sides get notifications, the settings fold to one line
+          and the reviews come first. */}
+      {pushDevices && pushDevices.admin > 0 && pushDevices.kid > 0 ? (
+        <details className={styles.notificationsFold}>
+          <summary>
+            🔔 Notifications prêtes : toi sur {devices(pushDevices.admin)},
+            ton neveu sur {devices(pushDevices.kid)}.
+          </summary>
+          <Box mt="3">
+            <NotificationToggle variant="admin" />
+          </Box>
+        </details>
+      ) : (
+        <Card className={styles.notificationsCard} mb="4">
+          <Heading size="3" mb="2">
+            🔔 Notifications
+          </Heading>
+          <NotificationToggle variant="admin" />
+          {pushDevices && (
+            <Text as="p" size="2" color="gray" mt="2">
+              {pushDevices.kid > 0
+                ? `📱 Ton neveu reçoit les notifications sur ${devices(pushDevices.kid)}.`
+                : "📱 Ton neveu n'a pas encore activé les notifications : il verra tes réponses en ouvrant l'app."}
+            </Text>
+          )}
+        </Card>
+      )}
 
       {loadError && (
         <Callout.Root color="red" mb="4" role="alert">
@@ -517,7 +585,7 @@ export function Admin() {
                 {doneMissions.length > 0 && (
                   <>
                     <Heading as="h2" size="4" mb="3">
-                      ✅ Missions réussies ({doneMissions.length})
+                      🎉 Missions réussies ({doneMissions.length})
                     </Heading>
                     <Box className={styles.missionsList}>
                       {doneMissions.map((mission) =>
@@ -568,13 +636,13 @@ export function Admin() {
                         : styles.pending
                     }`}
                   >
-                    <Flex justify="between" align="start" mb="3">
+                    <Flex justify="between" align="start" gap="3" mb="3">
                       <Box>
                         <Heading size="3" className={styles.submissionTitle}>
                           {submission.mission_title}
                         </Heading>
                         <Text size="2" color="gray">
-                          Soumis le{" "}
+                          Envoyée le{" "}
                           {new Date(submission.submitted_at).toLocaleDateString(
                             "fr-FR",
                             {
@@ -586,7 +654,7 @@ export function Admin() {
                             }
                           )}
                         </Text>
-                        {submission.hints_used !== null && (
+                        {typeof submission.hints_used === "number" && (
                           <Text as="p" size="2" mt="1">
                             {hintsText(submission.hints_used)}
                           </Text>
@@ -595,234 +663,141 @@ export function Admin() {
                       {getStatusBadge(submission.status)}
                     </Flex>
 
-                    <Box className={styles.submissionContent}>
-                      <Text as="p" size="2" mb="2">
-                        <strong>Ce qui s'est passé :</strong>
-                      </Text>
-                      <Text as="p" size="2" className={styles.submissionText}>
-                        {submission.what_happened}
-                      </Text>
+                    {/* On a computer: the video and the photo big on the
+                        left, what he wrote and the answer on the right. */}
+                    <div
+                      className={`${styles.reviewLayout} ${
+                        submission.media_url || submission.media_url_2
+                          ? styles.withMedia
+                          : ""
+                      }`}
+                    >
+                      <Box className={styles.submissionContent}>
+                        <Text as="p" size="2" mb="2">
+                          <strong>Ce qui s'est passé :</strong>
+                        </Text>
+                        <Text as="p" size="2" className={styles.submissionText}>
+                          {submission.what_happened}
+                        </Text>
 
-                      {submission.what_was_hard && (
-                        <>
-                          <Text as="p" size="2" mb="2" mt="3">
-                            <strong>Difficultés :</strong>
-                          </Text>
-                          <Text
-                            as="p"
-                            size="2"
-                            className={styles.submissionText}
-                          >
-                            {submission.what_was_hard}
-                          </Text>
-                        </>
-                      )}
+                        {submission.what_was_hard && (
+                          <>
+                            <Text as="p" size="2" mb="2" mt="3">
+                              <strong>Ce qui était difficile :</strong>
+                            </Text>
+                            <Text
+                              as="p"
+                              size="2"
+                              className={styles.submissionText}
+                            >
+                              {submission.what_was_hard}
+                            </Text>
+                          </>
+                        )}
+                      </Box>
 
                       {(submission.media_url || submission.media_url_2) && (
-                        <Box mt="3" className={styles.mediaSection}>
+                        <Box className={styles.mediaColumn}>
                           {submission.media_url && (
-                            <Box mb="3">
-                              <Text as="p" size="2" mb="2">
-                                <strong>🤖 Vidéo du robot :</strong>
-                              </Text>
-                              {isVideoUrl(submission.media_url) ? (
-                                <video
-                                  src={submission.media_url}
-                                  controls
-                                  playsInline
-                                  preload="metadata"
-                                  className={styles.videoPreview}
-                                />
-                              ) : (
-                                <a
-                                  href={submission.media_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <OptimizedImage
-                                    src={submission.media_url}
-                                    alt="Vidéo du robot"
-                                    className={styles.mediaPreview}
-                                    sizes="300px"
-                                    widths={[300, 600]}
-                                    quality={80}
-                                    onError={(e) => {
-                                      (
-                                        e.target as HTMLImageElement
-                                      ).style.display = "none";
-                                    }}
-                                  />
-                                </a>
-                              )}
-                              <Text size="1">
-                                <a
-                                  href={submission.media_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  🔗 Ouvrir en grand
-                                </a>
-                              </Text>
-                            </Box>
+                            <SubmissionMedia
+                              url={submission.media_url}
+                              label="🤖 Vidéo du robot"
+                            />
                           )}
-
                           {submission.media_url_2 && (
-                            <Box>
-                              <Text as="p" size="2" mb="2">
-                                <strong>💻 Capture du programme :</strong>
-                              </Text>
-                              {isVideoUrl(submission.media_url_2) ? (
-                                <video
-                                  src={submission.media_url_2}
-                                  controls
-                                  playsInline
-                                  preload="metadata"
-                                  className={styles.videoPreview}
-                                />
-                              ) : (
-                                <a
-                                  href={submission.media_url_2}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  <OptimizedImage
-                                    src={submission.media_url_2}
-                                    alt="Capture du programme"
-                                    className={styles.mediaPreview}
-                                    sizes="300px"
-                                    widths={[300, 600]}
-                                    quality={80}
-                                    onError={(e) => {
-                                      (
-                                        e.target as HTMLImageElement
-                                      ).style.display = "none";
-                                    }}
-                                  />
-                                </a>
-                              )}
-                              <Text size="1">
-                                <a
-                                  href={submission.media_url_2}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                >
-                                  🔗 Ouvrir en grand
-                                </a>
-                              </Text>
-                            </Box>
+                            <SubmissionMedia
+                              url={submission.media_url_2}
+                              label="💻 Capture du programme"
+                            />
                           )}
                         </Box>
                       )}
-                    </Box>
 
-                    <Box className={styles.reviewSection}>
-                      <Text
-                        as="label"
-                        size="2"
-                        weight="bold"
-                        className={styles.label}
-                      >
-                        Message pour ton neveu :
-                      </Text>
-                      <TextArea
-                        placeholder="Écris un message encourageant..."
-                        value={
-                          reviewNotes[submission.id] ??
-                          submission.review_notes ??
-                          ""
-                        }
-                        onChange={(e) =>
-                          setReviewNotes({
-                            ...reviewNotes,
-                            [submission.id]: e.target.value,
-                          })
-                        }
-                        rows={2}
-                        className={styles.reviewTextarea}
-                      />
-                      <Flex gap="2" mt="3" wrap="wrap">
-                        {submission.status === "pending" && (
-                          <>
+                      <Box className={styles.reviewSection}>
+                        <Text
+                          as="label"
+                          htmlFor={`review-${submission.id}`}
+                          size="2"
+                          weight="bold"
+                          className={styles.label}
+                        >
+                          Message pour ton neveu :
+                        </Text>
+                        <TextArea
+                          id={`review-${submission.id}`}
+                          placeholder="Écris un message encourageant..."
+                          value={
+                            reviewNotes[submission.id] ??
+                            submission.review_notes ??
+                            ""
+                          }
+                          onChange={(e) =>
+                            setReviewNotes({
+                              ...reviewNotes,
+                              [submission.id]: e.target.value,
+                            })
+                          }
+                          rows={3}
+                          className={styles.reviewTextarea}
+                        />
+                        <Flex gap="2" mt="3" wrap="wrap">
+                          {submission.status !== "approved" && (
                             <Button
                               color="green"
                               onClick={() =>
                                 handleReview(submission, "approved")
                               }
                             >
-                              🎉 Approuver
+                              🎉 Valider
                             </Button>
+                          )}
+                          {submission.status !== "needs_work" && (
                             <Button
                               color="orange"
+                              variant={
+                                submission.status === "pending"
+                                  ? "solid"
+                                  : "soft"
+                              }
                               onClick={() =>
                                 handleReview(submission, "needs_work")
                               }
                             >
                               💪 À retravailler
                             </Button>
-                          </>
-                        )}
-                        {submission.status === "approved" && (
-                          <>
-                            <Button
-                              variant="soft"
-                              color="orange"
-                              onClick={() =>
-                                handleReview(submission, "needs_work")
-                              }
-                            >
-                              💪 Changer en "À retravailler"
-                            </Button>
+                          )}
+                          {submission.status !== "pending" && (
                             <Button
                               variant="soft"
                               onClick={() =>
                                 handleReview(submission, "pending")
                               }
                             >
-                              ↩ Remettre en attente
+                              ↩ Remettre à valider
                             </Button>
-                          </>
+                          )}
+                          <Button
+                            variant="soft"
+                            onClick={() =>
+                              handleReview(submission, submission.status)
+                            }
+                          >
+                            💾 Sauvegarder le message
+                          </Button>
+                        </Flex>
+                        {notices[submission.id] && (
+                          <Text
+                            as="p"
+                            size="2"
+                            mt="2"
+                            color={notices[submission.id].ok ? "green" : "red"}
+                            role={notices[submission.id].ok ? "status" : "alert"}
+                          >
+                            {notices[submission.id].text}
+                          </Text>
                         )}
-                        {submission.status === "needs_work" && (
-                          <>
-                            <Button
-                              color="green"
-                              onClick={() =>
-                                handleReview(submission, "approved")
-                              }
-                            >
-                              🎉 Approuver
-                            </Button>
-                            <Button
-                              variant="soft"
-                              onClick={() =>
-                                handleReview(submission, "pending")
-                              }
-                            >
-                              ↩ Remettre en attente
-                            </Button>
-                          </>
-                        )}
-                        <Button
-                          variant="soft"
-                          onClick={() =>
-                            handleReview(submission, submission.status)
-                          }
-                        >
-                          💾 Sauvegarder le message
-                        </Button>
-                      </Flex>
-                      {notices[submission.id] && (
-                        <Text
-                          as="p"
-                          size="2"
-                          mt="2"
-                          color={notices[submission.id].ok ? "green" : "red"}
-                          role={notices[submission.id].ok ? "status" : "alert"}
-                        >
-                          {notices[submission.id].text}
-                        </Text>
-                      )}
-                    </Box>
+                      </Box>
+                    </div>
                   </Card>
                 ))}
               </Box>
@@ -830,6 +805,39 @@ export function Admin() {
           </Tabs.Content>
         </Box>
       </Tabs.Root>
+
+      <AlertDialog.Root
+        open={missionToDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) setMissionToDelete(null);
+        }}
+      >
+        <AlertDialog.Content maxWidth="450px">
+          <AlertDialog.Title>
+            Supprimer « {missionToDelete?.title} » ?
+          </AlertDialog.Title>
+          <AlertDialog.Description size="2">
+            {deleteWarning(missionToDelete?.submissions.length ?? 0)}
+          </AlertDialog.Description>
+          <Flex gap="3" mt="4" justify="end">
+            <AlertDialog.Cancel>
+              <Button variant="soft" color="gray">
+                Annuler
+              </Button>
+            </AlertDialog.Cancel>
+            <AlertDialog.Action>
+              <Button
+                color="red"
+                onClick={() => {
+                  if (missionToDelete) handleDeleteMission(missionToDelete.id);
+                }}
+              >
+                🗑️ Supprimer
+              </Button>
+            </AlertDialog.Action>
+          </Flex>
+        </AlertDialog.Content>
+      </AlertDialog.Root>
       <ChangeAppUser />
     </Container>
   );

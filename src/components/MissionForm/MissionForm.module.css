@@ -35,3 +35,33 @@
   font-weight: 500;
 }
 
+
+/* The form, and what the nephew will see: side by side on a computer,
+   the preview under the form on a phone. */
+.layout {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.previewTitle {
+  margin: 0 0 0.75rem;
+  color: var(--gray-11);
+}
+
+@media (min-width: 1100px) {
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  /* Stays in view while the form scrolls, and scrolls on its own when the
+     mission is longer than the screen. */
+  .preview {
+    position: sticky;
+    top: 1rem;
+    max-height: calc(100vh - 2rem);
+    overflow-y: auto;
+  }
+}

@@ -186,6 +186,26 @@ test.describe("Thomas", () => {
     expect(saved.map((device) => device.role)).toEqual(["admin"]);
   });
 
+  test("once both sides get notifications, the settings fold to one line", async ({
+    page,
+  }) => {
+    await fakePush(page, { permission: "granted", subscribed: true, savedRole: "admin" });
+    await mockApi(page, {
+      session: openSession,
+      pushDevices: { kid: 1, admin: 2 },
+    });
+
+    await page.goto("/admin");
+    const fold = page.getByText(
+      "🔔 Notifications prêtes : toi sur 2 appareils, ton neveu sur 1 appareil.",
+    );
+    await expect(fold).toBeVisible(VISIBLE);
+    await expect(page.getByTestId("notification-toggle")).toBeHidden();
+
+    await fold.click();
+    await expect(page.getByTestId("notification-toggle")).toBeVisible();
+  });
+
   test("keeps his notifications when he opens his nephew's page", async ({
     page,
   }) => {
@@ -273,7 +293,7 @@ test.describe("Thomas", () => {
 
     await page.goto("/admin");
     await page.getByRole("tab", { name: /Soumissions/ }).click();
-    await page.getByRole("button", { name: /Approuver/ }).click();
+    await page.getByRole("button", { name: "🎉 Valider" }).click();
 
     await expect(page.getByRole("status")).toContainText(
       "Ton neveu a été prévenu.",
