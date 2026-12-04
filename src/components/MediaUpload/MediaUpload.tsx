@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent, DragEvent } from "react";
 import { Box, Button, Flex, Progress, Text } from "@radix-ui/themes";
+import { isNativeApp } from "../../lib/platform";
 import {
   IMAGE_TYPES,
   VIDEO_TYPES,
@@ -36,7 +37,12 @@ export function MediaUpload({
     video: boolean;
   } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const videoInputRef = useRef<HTMLInputElement>(null);
   const isUploading = progress !== null;
+  // Browsers offer the camera from the file picker. The Android app's
+  // picker only has files, so the apps get their own camera buttons.
+  const inApp = isNativeApp();
 
   // Free the local preview when it's replaced or the component unmounts.
   useEffect(() => {
@@ -192,6 +198,31 @@ export function MediaUpload({
         </Box>
       )}
 
+      {inApp && !displayUrl && (
+        <Flex gap="2" mt="2" wrap="wrap">
+          <Button
+            type="button"
+            size="3"
+            variant="soft"
+            className={styles.captureButton}
+            onClick={() => photoInputRef.current?.click()}
+          >
+            📸 Prendre une photo
+          </Button>
+          {acceptVideo && (
+            <Button
+              type="button"
+              size="3"
+              variant="soft"
+              className={styles.captureButton}
+              onClick={() => videoInputRef.current?.click()}
+            >
+              🎬 Filmer
+            </Button>
+          )}
+        </Flex>
+      )}
+
       <input
         ref={fileInputRef}
         type="file"
@@ -199,6 +230,32 @@ export function MediaUpload({
         onChange={handleFileSelect}
         className={styles.hiddenInput}
       />
+      {inApp && (
+        // The apps open the camera for these: `capture` with exactly
+        // image/* or video/*.
+        <>
+          <input
+            ref={photoInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleFileSelect}
+            className={styles.hiddenInput}
+            data-testid="take-photo"
+          />
+          {acceptVideo && (
+            <input
+              ref={videoInputRef}
+              type="file"
+              accept="video/*"
+              capture="environment"
+              onChange={handleFileSelect}
+              className={styles.hiddenInput}
+              data-testid="take-video"
+            />
+          )}
+        </>
+      )}
 
       {error && (
         <Text size="2" color="red" className={styles.error} role="alert">

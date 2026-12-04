@@ -1,6 +1,6 @@
 .container {
   padding: 2rem 1rem;
-  min-height: 100vh;
+  min-height: var(--screen-height);
 }
 
 .backLink {

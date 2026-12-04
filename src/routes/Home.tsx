@@ -7,6 +7,7 @@ import { SubmissionDialog } from "../components/SubmissionDialog";
 import { FeedbackCard } from "../components/FeedbackCard";
 import { Header } from "../components/Header";
 import { NotificationToggle } from "../components/NotificationToggle";
+import { ChangeAppUser } from "../components/NativeApp";
 import {
   getCurrentMission,
   getMissionSubmission,
@@ -311,6 +312,7 @@ export function Home() {
           />
         )}
       </Container>
+      <ChangeAppUser />
     </div>
   );
 }

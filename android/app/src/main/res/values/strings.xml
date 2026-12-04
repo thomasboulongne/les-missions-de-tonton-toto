@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Tonton Toto</string>
+    <string name="title_activity_main">Tonton Toto</string>
+    <string name="package_name">com.thomasboulongne.tontontoto</string>
+    <string name="custom_url_scheme">com.thomasboulongne.tontontoto</string>
+    <!-- Must match ANDROID_CHANNEL in src/lib/nativeApp.ts and
+         ANDROID_CHANNEL in netlify/lib/fcm.ts. -->
+    <string name="default_notification_channel_id" translatable="false">missions</string>
+</resources>

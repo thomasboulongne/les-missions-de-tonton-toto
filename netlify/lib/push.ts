@@ -1,12 +1,19 @@
 /**
- * Web push notifications.
+ * Push notifications, to the website and to the Android and iOS apps.
  *
- * Each browser that turns notifications on is stored in push_subscriptions
- * with the role of the session that registered it: "kid" devices hear about
- * reviews and new missions, "admin" devices hear about new submissions.
+ * Each device that turns notifications on is stored with the role it asked
+ * for: "kid" devices hear about reviews and new missions, "admin" devices
+ * hear about new submissions.
+ *
+ * - Browsers and home-screen web apps: Web Push (VAPID), in
+ *   push_subscriptions.
+ * - The iOS app: Apple's push service (APNs), in native_push_tokens.
+ * - The Android app: Firebase Cloud Messaging (FCM), in native_push_tokens.
  */
 import type { NeonQueryFunction } from "@neondatabase/serverless";
 import webpush from "web-push";
+import { ApnsClient, apnsConfig, type ApnsEnvironment } from "./apns";
+import { fcmServiceAccount, sendFcm, type ServiceAccount } from "./fcm";
 
 type Sql = NeonQueryFunction<false, false>;
 
@@ -25,7 +32,8 @@ export interface PushResult {
   /**
    * "sent": at least one device accepted it; "no-devices": nobody in that
    * audience has notifications on; "failed": every delivery failed;
-   * "off": the VAPID keys are not configured.
+   * "off": no push service is configured (no VAPID keys, APNs key or
+   * Firebase service account).
    */
   status: "sent" | "no-devices" | "failed" | "off";
   /** How many devices accepted the notification. */
@@ -63,33 +71,73 @@ function configureVapid(): boolean {
   }
 }
 
-let roleColumnReady: Promise<void> | null = null;
+/** Which push services the server can send through. */
+export function pushServices() {
+  return {
+    web: isPushConfigured(),
+    ios: apnsConfig() !== null,
+    android: fcmServiceAccount() !== null,
+  };
+}
+
+// Postgres error codes when two function instances create the table at the
+// same time: the other one won, which is fine.
+const ALREADY_CREATED = new Set(["42P07", "23505"]);
+
+let schemaReady: Promise<void> | null = null;
 
 /**
- * Databases created before notifications went both ways have no role
- * column. Add it once (existing devices are the nephew's, so they default
- * to "kid"). The check runs once per function instance.
+ * Brings older databases up to date, once per function instance:
+ * - push_subscriptions gets a role column (devices registered before roles
+ *   existed are the nephew's, so they default to "kid");
+ * - native_push_tokens is created for the Android and iOS apps.
  */
 export function ensurePushSchema(sql: Sql): Promise<void> {
-  roleColumnReady ??= (async () => {
-    const columns = await sql`
-      SELECT 1 FROM information_schema.columns
-      WHERE table_schema = current_schema()
-        AND table_name = 'push_subscriptions'
-        AND column_name = 'role'
+  schemaReady ??= (async () => {
+    const [existing] = await sql`
+      SELECT
+        EXISTS (
+          SELECT 1 FROM information_schema.columns
+          WHERE table_schema = current_schema()
+            AND table_name = 'push_subscriptions'
+            AND column_name = 'role'
+        ) AS has_role,
+        EXISTS (
+          SELECT 1 FROM information_schema.tables
+          WHERE table_schema = current_schema()
+            AND table_name = 'native_push_tokens'
+        ) AS has_native_tokens
     `;
-    if (columns.length === 0) {
+    if (!existing.has_role) {
       await sql`
         ALTER TABLE push_subscriptions
         ADD COLUMN IF NOT EXISTS role VARCHAR(10) NOT NULL DEFAULT 'kid'
         CHECK (role IN ('kid', 'admin'))
       `;
     }
+    if (!existing.has_native_tokens) {
+      try {
+        await sql`
+          CREATE TABLE IF NOT EXISTS native_push_tokens (
+            id SERIAL PRIMARY KEY,
+            token TEXT UNIQUE NOT NULL,
+            platform VARCHAR(10) NOT NULL CHECK (platform IN ('ios', 'android')),
+            role VARCHAR(10) NOT NULL DEFAULT 'kid' CHECK (role IN ('kid', 'admin')),
+            apns_environment VARCHAR(10)
+              CHECK (apns_environment IN ('production', 'sandbox')),
+            created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+          )
+        `;
+      } catch (error) {
+        const code = (error as { code?: unknown } | null)?.code;
+        if (typeof code !== "string" || !ALREADY_CREATED.has(code)) throw error;
+      }
+    }
   })().catch((error) => {
-    roleColumnReady = null;
+    schemaReady = null;
     throw error;
   });
-  return roleColumnReady;
+  return schemaReady;
 }
 
 interface SubscriptionRow {
@@ -150,6 +198,74 @@ async function deliver(
   }
 }
 
+interface NativeTokenRow {
+  token: string;
+  platform: "ios" | "android";
+  apns_environment: ApnsEnvironment | null;
+}
+
+async function forgetToken(sql: Sql, token: string): Promise<void> {
+  try {
+    await sql`DELETE FROM native_push_tokens WHERE token = ${token}`;
+  } catch (error) {
+    console.error("[push] could not remove an expired app token:", error);
+  }
+}
+
+/**
+ * Tokens from Xcode builds only work with Apple's sandbox, those from
+ * TestFlight or the App Store only in production, and nothing in a token
+ * says which. Try the environment that worked last time first (production
+ * for a new token), then the other one, and remember which one worked.
+ */
+async function deliverApns(
+  sql: Sql,
+  apns: ApnsClient,
+  row: NativeTokenRow,
+  message: PushMessage,
+): Promise<Delivery> {
+  const order: ApnsEnvironment[] =
+    row.apns_environment === "sandbox"
+      ? ["sandbox", "production"]
+      : ["production", "sandbox"];
+  for (const environment of order) {
+    const outcome = await apns.send(row.token, message, environment);
+    if (outcome === "sent") {
+      if (row.apns_environment !== environment) {
+        try {
+          await sql`
+            UPDATE native_push_tokens SET apns_environment = ${environment}
+            WHERE token = ${row.token}
+          `;
+        } catch (error) {
+          console.error("[push] could not save an app token's environment:", error);
+        }
+      }
+      return "sent";
+    }
+    if (outcome === "gone") {
+      await forgetToken(sql, row.token);
+      return "gone";
+    }
+    if (outcome === "failed") return "failed";
+    // "wrong-environment": try the other one.
+  }
+  // Neither environment knows this token.
+  await forgetToken(sql, row.token);
+  return "gone";
+}
+
+async function deliverFcm(
+  sql: Sql,
+  account: ServiceAccount,
+  row: NativeTokenRow,
+  message: PushMessage,
+): Promise<Delivery> {
+  const outcome = await sendFcm(account, row.token, message);
+  if (outcome === "gone") await forgetToken(sql, row.token);
+  return outcome;
+}
+
 /**
  * Send a notification to every device of an audience. Never throws: a
  * notification that cannot be delivered must not fail the request that
@@ -160,20 +276,39 @@ export async function notify(
   audience: PushAudience,
   message: PushMessage,
 ): Promise<PushResult> {
-  if (!configureVapid()) return { status: "off", devices: 0 };
+  const web = configureVapid();
+  const apnsSettings = apnsConfig();
+  const fcm = fcmServiceAccount();
+  if (!web && !apnsSettings && !fcm) return { status: "off", devices: 0 };
 
+  const apns = apnsSettings ? new ApnsClient(apnsSettings) : null;
   try {
     await ensurePushSchema(sql);
-    const rows = (await sql`
-      SELECT endpoint, p256dh, auth FROM push_subscriptions
-      WHERE role = ${audience}
-    `) as SubscriptionRow[];
+    const [browsers, apps] = (await Promise.all([
+      web
+        ? sql`
+            SELECT endpoint, p256dh, auth FROM push_subscriptions
+            WHERE role = ${audience}
+          `
+        : [],
+      sql`
+        SELECT token, platform, apns_environment FROM native_push_tokens
+        WHERE role = ${audience}
+      `,
+    ])) as [SubscriptionRow[], NativeTokenRow[]];
 
     const payload = JSON.stringify(message);
     const topic = TOPIC_PATTERN.test(message.tag) ? message.tag : undefined;
-    const deliveries = await Promise.all(
-      rows.map((row) => deliver(sql, row, payload, topic)),
-    );
+    const deliveries = await Promise.all([
+      ...browsers.map((row) => deliver(sql, row, payload, topic)),
+      ...apps.map((row): Promise<Delivery> => {
+        // A device of a platform the server can no longer reach.
+        if (row.platform === "ios") {
+          return apns ? deliverApns(sql, apns, row, message) : Promise.resolve("failed");
+        }
+        return fcm ? deliverFcm(sql, fcm, row, message) : Promise.resolve("failed");
+      }),
+    ]);
 
     const sent = deliveries.filter((d) => d === "sent").length;
     const failed = deliveries.filter((d) => d === "failed").length;
@@ -182,6 +317,8 @@ export async function notify(
   } catch (error) {
     console.error("[push] could not send notifications:", error);
     return { status: "failed", devices: 0 };
+  } finally {
+    apns?.close();
   }
 }
 

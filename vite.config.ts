@@ -8,6 +8,8 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      // Registered in src/main.tsx, except inside the Android and iOS apps.
+      injectRegister: false,
       manifest: {
         name: "Les missions de Tonton Toto",
         short_name: "Tonton Toto",

@@ -11,6 +11,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
 - **Archives** : Historique de toutes les missions avec leurs soumissions et statuts
 - **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
+- **Apps Android et iPhone** : le même site dans une app, avec les notifications natives et l'appareil photo (voir [docs/applications-mobiles.md](docs/applications-mobiles.md))
 
 ## Stack technique
 
@@ -20,6 +21,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - CSS Modules
 - Netlify Functions
 - Neon (PostgreSQL serverless)
+- Capacitor (apps Android et iOS)
 
 ## Développement local
 
@@ -71,6 +73,8 @@ Qui reçoit quoi :
 | Nouveau message sur une mission déjà revue  | l'enfant       | `/`       |
 | Nouvelle mission (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
 
+Le site les envoie par Web Push. Les apps Android et iPhone passent par Google (Firebase) et Apple (APNs), avec leurs propres réglages : voir [docs/applications-mobiles.md](docs/applications-mobiles.md).
+
 Chaque appareil reçoit les notifications de la personne qui les a activées : le bouton de la page admin l'inscrit pour celles de Tonton Toto, ceux du côté enfant pour celles de l'enfant. L'appareil s'en souvient, sans connexion. Si `ADMIN_PASSWORD` est configuré, seul un appareil connecté en admin peut recevoir celles de Tonton Toto. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
 
 1. Générer les clés VAPID :
@@ -91,7 +95,7 @@ Chaque appareil reçoit les notifications de la personne qui les a activées : l
 
    - **Enfant** : bouton « 🔔 Préviens-moi… » sur l'écran d'attente, ou juste après avoir envoyé une mission.
    - **Tonton Toto** : carte « 🔔 Notifications » en haut de la page admin. Elle indique aussi si l'enfant les a activées.
-   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Si un code famille est configuré, il faut le ressaisir dans l'app installée.
+   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Si un code famille est configuré, il faut le ressaisir dans l'app installée. L'app iPhone n'a pas besoin de ce détour.
 
 Après chaque validation, la page admin indique si l'enfant a bien été prévenu.
 
@@ -110,7 +114,17 @@ Les tests de base de données (`netlify/tests/database.test.ts`) font tourner le
 TEST_DATABASE_URL=postgres://postgres@localhost:5432/tonton_test npm test
 ```
 
-La CI GitHub Actions lance tout cela sur chaque pull request, avec un service PostgreSQL pour les tests de base de données.
+La CI GitHub Actions lance tout cela sur chaque pull request, avec un service PostgreSQL pour les tests de base de données. Le workflow « Apps » construit en plus les apps Android et iOS quand elles changent.
+
+## Applications Android et iPhone
+
+Les apps ouvrent le site déployé : un déploiement Netlify les met à jour. Les comptes Apple et Google, les clés de notification et l'installation sur les appareils sont décrits dans [docs/applications-mobiles.md](docs/applications-mobiles.md).
+
+```bash
+npx cap sync          # copie la configuration dans android/ et ios/ (Node 24)
+npx cap open android  # Android Studio
+npx cap open ios      # Xcode
+```
 
 ## Déploiement sur Netlify
 
@@ -130,14 +144,18 @@ src/
 │   ├── MediaUpload/        # Envoi de photos et vidéos avec progression
 │   ├── MissionCard/
 │   ├── MissionForm/
+│   ├── NativeApp/          # Dans les apps : « Qui utilise cette app ? », notifications touchées
 │   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
 │   └── SubmissionDialog/
 ├── hooks/
 │   └── useHomeAnimations.ts
 ├── lib/
 │   ├── api.ts                # Client API
+│   ├── appUser.ts            # Qui utilise l'app (enfant ou Tonton Toto)
 │   ├── auth.ts               # Connexion / déconnexion
+│   ├── nativeApp.ts          # Plugins natifs, chargés seulement dans les apps
 │   ├── notificationResult.ts # « Ton neveu a été prévenu » côté admin
+│   ├── platform.ts           # Site ou app Android / iOS ?
 │   ├── pushNotifications.ts  # Abonnement aux notifications sur l'appareil
 │   └── upload.ts             # Envoi des fichiers (morceaux, réduction des photos)
 ├── routes/
@@ -155,9 +173,10 @@ netlify/
 │   ├── missions.ts           # API missions
 │   ├── submissions.ts        # API soumissions + notifications
 │   ├── upload.ts             # Envoi des fichiers dans Netlify Blobs
+│   ├── push-config.ts        # Services de notification configurés
 │   ├── push-subscriptions.ts # Appareils inscrits aux notifications
 │   └── vapid-public-key.ts   # Clé publique VAPID
-├── lib/                      # Code partagé : auth, validation, médias, notifications
+├── lib/                      # Code partagé : auth, validation, médias, notifications (Web Push, APNs, FCM)
 └── tests/                    # Contrôle d'accès, tests sur PostgreSQL
 
 e2e/                    # Tests Playwright
@@ -167,6 +186,11 @@ public/
 
 db/
 └── schema.sql          # Schéma de la base de données
+
+capacitor.config.ts     # Apps Android et iOS : site ouvert, plugins
+android/, ios/          # Projets natifs (Android Studio, Xcode)
+native/                 # Page hors connexion des apps, sources de l'icône
+docs/                   # Guide des apps mobiles
 ```
 
 ## Routes
@@ -196,8 +220,9 @@ db/
 | `/.netlify/functions/upload?step=complete`             | POST    | Terminer l'envoi (`uploadId`), renvoie l'URL                  |
 | `/images/<clé>`                                        | GET     | Lire une image (options `w`, `h`, `q`, `f`, `fit`) ou une vidéo |
 | `/.netlify/functions/push-subscriptions`               | GET     | Nombre d'appareils inscrits, par rôle (admin)                 |
-| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push (`role` : kid ou admin)      |
-| `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
+| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications (`role` : kid ou admin ; navigateur : `endpoint`, `keys` ; app : `platform`, `token`) |
+| `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner (`endpoint` ou `token`)                         |
+| `/.netlify/functions/push-config`                      | GET     | Services de notification configurés (`web`, `ios`, `android`) |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |
 | `/.netlify/functions/auth`                             | GET     | Qui est connecté (enfant, admin, personne)                    |
 | `/.netlify/functions/auth`                             | POST    | Se connecter avec le code famille ou le mot de passe admin    |

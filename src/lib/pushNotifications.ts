@@ -1,4 +1,7 @@
 import { jsonBody, request } from "./api";
+import { isNativeApp, loadNativeApp } from "./platform";
+
+type NativeApp = NonNullable<Awaited<ReturnType<typeof loadNativeApp>>>;
 
 /**
  * Whose notifications a device gets: "admin" for Thomas's (new
@@ -11,8 +14,9 @@ export type PushRole = "kid" | "admin";
  * - "unsupported": the browser cannot receive them
  * - "ios-install": iPhone or iPad in Safari, which only allows them once the
  *   app is added to the home screen and opened from there
- * - "unavailable": the server has no VAPID keys yet
- * - "denied": notifications are blocked for this site
+ * - "unavailable": the server has no VAPID keys yet (in the Android and iOS
+ *   apps: no Firebase or Apple key for that platform)
+ * - "denied": notifications are blocked for this site or app
  * - "off": they can be turned on
  * - "on": this device receives them
  * - "other-role": this device receives the other person's
@@ -39,6 +43,10 @@ const OPTED_OUT_KEY = "pushOptedOut";
 // The role this device was last registered with. Nobody has to log in, so
 // the device itself remembers whether it is Thomas's or his nephew's.
 const ROLE_KEY = "pushRole";
+
+// In the Android and iOS apps: the token from Google or Apple that this
+// device registered with the server.
+const APP_TOKEN_KEY = "pushAppToken";
 
 function savedRole(): PushRole | null {
   const role = localStorage.getItem(ROLE_KEY);
@@ -159,9 +167,49 @@ async function saveSubscription(
     ...jsonBody("POST", { ...subscription.toJSON(), role: role ?? undefined }),
     signalAuthRequired,
   });
+  rememberRole(saved, role);
+}
+
+/** Keeps the role the server gave this device. */
+function rememberRole(saved: { role?: unknown }, role: PushRole | null) {
   const next =
     saved.role === "admin" || saved.role === "kid" ? saved.role : role;
   if (next) localStorage.setItem(ROLE_KEY, next);
+}
+
+/** The apps' version of saveSubscription(). */
+async function saveAppToken(
+  app: NativeApp,
+  token: string,
+  role: PushRole | null,
+  signalAuthRequired = true,
+) {
+  const previous = localStorage.getItem(APP_TOKEN_KEY);
+  const saved = await request<{ role?: unknown }>("push-subscriptions", {
+    ...jsonBody("POST", {
+      platform: app.platform,
+      token,
+      role: role ?? undefined,
+      // Google and Apple sometimes replace a device's token: the new one
+      // takes the old one's role.
+      previous_token: previous && previous !== token ? previous : undefined,
+    }),
+    signalAuthRequired,
+  });
+  localStorage.setItem(APP_TOKEN_KEY, token);
+  rememberRole(saved, role);
+}
+
+async function forgetAppToken() {
+  const token = localStorage.getItem(APP_TOKEN_KEY);
+  localStorage.removeItem(APP_TOKEN_KEY);
+  if (token) {
+    await request("push-subscriptions", jsonBody("DELETE", { token })).catch(
+      () => {
+        // Nothing more to do offline: the device just won't show them.
+      },
+    );
+  }
 }
 
 function announce() {
@@ -170,6 +218,8 @@ function announce() {
 
 /** Where this device stands with `role`'s notifications. */
 export async function getPushState(role: PushRole): Promise<PushState> {
+  const app = loadNativeApp();
+  if (app) return getAppPushState(await app, role);
   if (!isPushSupported()) {
     return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
   }
@@ -183,12 +233,27 @@ export async function getPushState(role: PushRole): Promise<PushState> {
   return (savedRole() ?? "kid") === role ? "on" : "other-role";
 }
 
+async function getAppPushState(
+  app: NativeApp,
+  role: PushRole,
+): Promise<PushState> {
+  if (!(await app.isAvailable())) return "unavailable";
+  const permission = await app.permission();
+  if (permission === "denied") return "denied";
+  if (permission !== "granted" || !localStorage.getItem(APP_TOKEN_KEY)) {
+    return "off";
+  }
+  return (savedRole() ?? "kid") === role ? "on" : "other-role";
+}
+
 /**
  * Ask for permission and subscribe this device to `role`'s notifications.
  * Call it straight from a tap: iPhones and iPads only show the permission
  * prompt after one.
  */
 export async function enablePush(role: PushRole): Promise<PushState> {
+  const app = loadNativeApp();
+  if (app) return enableAppPush(await app, role);
   if (!isPushSupported()) return getPushState(role);
 
   // First thing after the tap, so the browser still counts it as one.
@@ -208,9 +273,27 @@ export async function enablePush(role: PushRole): Promise<PushState> {
   return "on";
 }
 
+async function enableAppPush(app: NativeApp, role: PushRole): Promise<PushState> {
+  if (!(await app.isAvailable())) return "unavailable";
+  const permission = await app.requestPermission();
+  if (permission !== "granted") {
+    announce();
+    return permission === "denied" ? "denied" : "off";
+  }
+  await saveAppToken(app, await app.register(), role);
+  localStorage.removeItem(OPTED_OUT_KEY);
+  announce();
+  return "on";
+}
+
 export async function disablePush(role: PushRole): Promise<PushState> {
   localStorage.setItem(OPTED_OUT_KEY, "true");
   localStorage.removeItem(ROLE_KEY);
+  if (isNativeApp()) {
+    await forgetAppToken();
+    announce();
+    return getPushState(role);
+  }
   const registration = isPushSupported() ? await currentRegistration() : null;
   const subscription = await registration?.pushManager.getSubscription();
   if (subscription) {
@@ -233,6 +316,8 @@ export async function disablePush(role: PushRole): Promise<PushState> {
  */
 export async function syncPushSubscription(): Promise<void> {
   try {
+    const app = loadNativeApp();
+    if (app) return await syncAppToken(await app);
     if (!isPushSupported() || Notification.permission !== "granted") return;
     if (localStorage.getItem(OPTED_OUT_KEY) === "true") return;
     const key = await getPublicKey();
@@ -248,8 +333,42 @@ export async function syncPushSubscription(): Promise<void> {
   }
 }
 
-/** Calls `callback` whenever a push arrives while the app is open. */
+/**
+ * The apps only register devices that turned notifications on in the app:
+ * Android before version 13 grants the permission without asking, and
+ * Thomas's phone must not start getting his nephew's notifications.
+ */
+async function syncAppToken(app: NativeApp): Promise<void> {
+  if (!localStorage.getItem(APP_TOKEN_KEY) || !(await app.isAvailable())) {
+    return;
+  }
+  if ((await app.permission()) !== "granted") {
+    // Turned off in the phone's settings: Apple and Google would still
+    // accept notifications for it, so the server would count it.
+    await forgetAppToken();
+  } else {
+    await saveAppToken(app, await app.register(), savedRole(), false);
+  }
+  announce();
+}
+
+/**
+ * Calls `callback` whenever a push arrives while the app is open (in the
+ * Android and iOS apps, also when they come back to the foreground).
+ */
 export function onPushMessage(callback: () => void): () => void {
+  const app = loadNativeApp();
+  if (app) {
+    let stop: (() => void) | undefined;
+    let stopped = false;
+    app.then((native) => {
+      if (!stopped) stop = native.onPush(callback);
+    });
+    return () => {
+      stopped = true;
+      stop?.();
+    };
+  }
   if (!("serviceWorker" in navigator)) return () => {};
   const listener = (event: MessageEvent) => {
     if (event.data?.type === PUSH_MESSAGE_TYPE) callback();
