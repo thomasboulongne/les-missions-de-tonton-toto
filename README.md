@@ -10,6 +10,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
 - **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
 - **Archives** : Historique de toutes les missions avec leurs soumissions et statuts
+- **Ordre des missions et brouillons** : Tonton Toto range les prochaines missions avec des flèches (l'enfant les fait dans cet ordre) et peut préparer une mission en brouillon, invisible pour l'enfant jusqu'à ce qu'il la publie
 - **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
 
 ## Stack technique
@@ -39,6 +40,8 @@ npx netlify dev
 1. Créer une base de données Neon sur [neon.tech](https://neon.tech)
 2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`). Avec Netlify DB, la variable `NETLIFY_DATABASE_URL` qu'il crée suffit.
 3. Exécuter le script SQL dans `db/schema.sql` pour créer les tables
+
+Une base créée avec une ancienne version du script reçoit les nouvelles colonnes toute seule au premier appel des fonctions (`netlify/lib/schema.ts` pour l'ordre et les brouillons des missions, `netlify/lib/push.ts` pour le rôle des appareils). Les missions existantes gardent l'ordre dans lequel elles ont été créées.
 
 ## Accès et mots de passe
 
@@ -73,7 +76,7 @@ Qui reçoit quoi :
 | L'enfant envoie une mission                 | Tonton Toto    | `/admin`  |
 | Mission validée ou « à retravailler »       | l'enfant       | `/`       |
 | Nouveau message sur une mission déjà revue  | l'enfant       | `/`       |
-| Nouvelle mission (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
+| Nouvelle mission ou brouillon publié (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
 
 Chaque appareil reçoit les notifications de la personne qui les a activées : le bouton de la page admin l'inscrit pour celles de Tonton Toto, ceux du côté enfant pour celles de l'enfant. L'appareil s'en souvient, sans connexion. Si `ADMIN_PASSWORD` est configuré, seul un appareil connecté en admin peut recevoir celles de Tonton Toto. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
 
@@ -185,10 +188,12 @@ db/
 
 | Endpoint                                               | Méthode | Description                                                   |
 | ------------------------------------------------------ | ------- | ------------------------------------------------------------- |
-| `/.netlify/functions/missions`                         | GET     | Liste des missions                                            |
+| `/.netlify/functions/missions`                         | GET     | Liste des missions publiées, dans l'ordre                     |
+| `/.netlify/functions/missions?drafts=true`             | GET     | La même liste avec les brouillons (admin)                     |
 | `/.netlify/functions/missions?current=true`            | GET     | Mission en cours                                              |
-| `/.netlify/functions/missions`                         | POST    | Créer une mission                                             |
-| `/.netlify/functions/missions`                         | PATCH   | Modifier une mission                                          |
+| `/.netlify/functions/missions`                         | POST    | Créer une mission, à la fin de l'ordre (`is_draft`, `notify_kid`) |
+| `/.netlify/functions/missions`                         | PATCH   | Modifier ou publier une mission (`is_draft: false`)           |
+| `/.netlify/functions/missions`                         | PUT     | Changer l'ordre (`order` : tous les ids, dans l'ordre)        |
 | `/.netlify/functions/missions`                         | DELETE  | Supprimer une mission                                         |
 | `/.netlify/functions/submissions`                      | GET     | Liste des soumissions                                         |
 | `/.netlify/functions/submissions?reviewed_since=<ISO>` | GET     | Soumissions revues depuis une date                            |
@@ -207,7 +212,7 @@ db/
 | `/.netlify/functions/auth`                             | POST    | Se connecter avec le code famille ou le mot de passe admin    |
 | `/.netlify/functions/auth`                             | DELETE  | Se déconnecter                                                |
 
-Quand `FAMILY_CODE` est configuré, les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin). Quand `ADMIN_PASSWORD` est configuré, créer, modifier ou supprimer une mission, valider une soumission et recevoir les notifications de Tonton Toto demandent la connexion admin. Sans ces variables, tout est ouvert.
+Quand `FAMILY_CODE` est configuré, les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin). Quand `ADMIN_PASSWORD` est configuré, créer, modifier, ranger ou supprimer une mission, voir les brouillons, valider une soumission et recevoir les notifications de Tonton Toto demandent la connexion admin. Sans ces variables, tout est ouvert.
 
 ## Licence
 

@@ -5,10 +5,10 @@ import type {
   SubmissionWithMission,
   CreateMissionInput,
   CreateSubmissionInput,
-  CreatedMission,
   PushDevices,
   ReviewedSubmission,
   ReviewSubmissionInput,
+  SavedMission,
   UpdateMissionInput,
 } from "../types";
 
@@ -57,7 +57,7 @@ export async function request<T>(
 }
 
 export function jsonBody(
-  method: "POST" | "PATCH" | "DELETE",
+  method: "POST" | "PATCH" | "PUT" | "DELETE",
   body: unknown,
 ): RequestInit {
   return {
@@ -72,8 +72,13 @@ export function getCurrentMission(): Promise<Mission | null> {
   return request<Mission | null>("missions?current=true");
 }
 
-export function getAllMissions(): Promise<MissionWithSubmissions[]> {
-  return request<MissionWithSubmissions[]>("missions");
+/** In Thomas's order. `drafts` (Thomas only) includes the drafts. */
+export function getAllMissions({ drafts = false } = {}): Promise<
+  MissionWithSubmissions[]
+> {
+  return request<MissionWithSubmissions[]>(
+    drafts ? "missions?drafts=true" : "missions",
+  );
 }
 
 export function getMission(id: number): Promise<MissionWithSubmissions> {
@@ -82,15 +87,21 @@ export function getMission(id: number): Promise<MissionWithSubmissions> {
 
 export function createMission(
   data: CreateMissionInput & { notify_kid?: boolean },
-): Promise<CreatedMission> {
-  return request<CreatedMission>("missions", jsonBody("POST", data));
+): Promise<SavedMission> {
+  return request<SavedMission>("missions", jsonBody("POST", data));
 }
 
+/** `notify_kid` only matters when the change publishes a draft. */
 export function updateMission(
   id: number,
-  data: UpdateMissionInput,
-): Promise<Mission> {
-  return request<Mission>("missions", jsonBody("PATCH", { id, ...data }));
+  data: UpdateMissionInput & { notify_kid?: boolean },
+): Promise<SavedMission> {
+  return request<SavedMission>("missions", jsonBody("PATCH", { id, ...data }));
+}
+
+/** Puts the missions in a new order; `order` lists every mission once. */
+export async function reorderMissions(order: number[]): Promise<void> {
+  await request("missions", jsonBody("PUT", { order }));
 }
 
 export async function deleteMission(id: number): Promise<void> {

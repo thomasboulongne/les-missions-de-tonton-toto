@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { BadRequestError } from "./http";
 import {
+  idList,
   oneOf,
   optionalMediaUrl,
   optionalString,
+  requireBoolean,
   requireId,
   requireString,
   stringArray,
@@ -72,5 +74,22 @@ describe("validate", () => {
     ]) {
       expect(() => optionalMediaUrl(bad, "f")).toThrow(BadRequestError);
     }
+  });
+
+  it("only takes true or false as booleans", () => {
+    expect(requireBoolean(true, "f")).toBe(true);
+    expect(requireBoolean(false, "f")).toBe(false);
+    for (const bad of ["true", 1, 0, null, undefined]) {
+      expect(() => requireBoolean(bad, "f")).toThrow(BadRequestError);
+    }
+  });
+
+  it("parses lists of distinct ids", () => {
+    expect(idList([3, "1", 2], "order")).toEqual([3, 1, 2]);
+    expect(idList([], "order")).toEqual([]);
+    for (const bad of [null, "1,2", { 0: 1 }, [1, 1], [1, "x"], [0]]) {
+      expect(() => idList(bad, "order")).toThrow(BadRequestError);
+    }
+    expect(() => idList([1, 2, 3], "order", 2)).toThrow(BadRequestError);
   });
 });

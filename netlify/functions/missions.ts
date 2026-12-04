@@ -2,11 +2,14 @@ import { db } from "../lib/db";
 import { authorize } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
 import { currentMission } from "../lib/missions";
+import { ensureSchema } from "../lib/schema";
 import { newMissionMessage, notify, type PushResult } from "../lib/push";
 import {
+  idList,
   oneOf,
   optionalMediaUrl,
   optionalString,
+  requireBoolean,
   requireId,
   requireString,
   stringArray,
@@ -32,17 +35,46 @@ const FIELDS = {
 type Field = keyof typeof FIELDS;
 const FIELD_NAMES = Object.keys(FIELDS) as Field[];
 
+type Sql = ReturnType<typeof db>;
+
+/**
+ * Tells the nephew about `mission` when Thomas asked to and it is the one
+ * he will see next.
+ */
+async function announce(
+  sql: Sql,
+  mission: Record<string, unknown>,
+  notifyKid: unknown,
+): Promise<{ is_current: boolean; notification: PushResult | null }> {
+  const isCurrent = (await currentMission(sql))?.id === mission.id;
+  const notification =
+    notifyKid === true && isCurrent
+      ? await notify(
+          sql,
+          "kid",
+          newMissionMessage({
+            id: mission.id as number,
+            title: mission.title as string,
+          }),
+        )
+      : null;
+  return { is_current: isCurrent, notification };
+}
+
 export default async (req: Request) =>
   handle("missions", async () => {
-    // Reading missions is for the family; changing them is for Thomas.
+    // Reading missions is for the family; changing them, and the list
+    // with the drafts (?drafts=true), are for Thomas.
+    const url = new URL(req.url);
+    const withDrafts = url.searchParams.get("drafts") === "true";
     const denied = await authorize(
       req,
-      req.method === "GET" ? "family" : "admin",
+      req.method === "GET" && !withDrafts ? "family" : "admin",
     );
     if (denied) return denied;
 
     const sql = db();
-    const url = new URL(req.url);
+    await ensureSchema(sql);
 
     if (req.method === "GET") {
       const id = url.searchParams.get("id");
@@ -51,7 +83,11 @@ export default async (req: Request) =>
         const missionId = requireId(id);
         const missions =
           await sql`SELECT * FROM missions WHERE id = ${missionId}`;
-        if (missions.length === 0) {
+        // Drafts are Thomas's until he publishes them.
+        if (
+          missions.length === 0 ||
+          (missions[0].is_draft && (await authorize(req, "admin")))
+        ) {
           return errorResponse(404, "Mission not found");
         }
         const submissions = await sql`
@@ -66,13 +102,19 @@ export default async (req: Request) =>
         return json(await currentMission(sql));
       }
 
-      const missions =
-        await sql`SELECT * FROM missions ORDER BY created_at DESC`;
+      // In Thomas's order.
+      const missions = await sql`
+        SELECT * FROM missions
+        WHERE ${withDrafts}::boolean OR NOT is_draft
+        ORDER BY position ASC NULLS LAST, created_at ASC, id ASC
+      `;
       const submissions =
         await sql`SELECT * FROM submissions ORDER BY submitted_at DESC`;
+      const current = await currentMission(sql);
       return json(
         missions.map((mission) => ({
           ...mission,
+          is_current: mission.id === current?.id,
           submissions: submissions.filter((s) => s.mission_id === mission.id),
         })),
       );
@@ -83,26 +125,25 @@ export default async (req: Request) =>
       const m = Object.fromEntries(
         FIELD_NAMES.map((field) => [field, FIELDS[field](body[field])]),
       ) as { [F in Field]: ReturnType<(typeof FIELDS)[F]> };
+      const isDraft =
+        body.is_draft === undefined
+          ? false
+          : requireBoolean(body.is_draft, "is_draft");
 
+      // New missions join the end of the queue.
       const result = await sql`
-        INSERT INTO missions (title, story, objective, constraints, success_criteria, difficulty, banner_image_url, setup_image_url, hint1, hint2)
-        VALUES (${m.title}, ${m.story}, ${m.objective}, ${m.constraints}, ${m.success_criteria}, ${m.difficulty}, ${m.banner_image_url}, ${m.setup_image_url}, ${m.hint1}, ${m.hint2})
+        INSERT INTO missions (title, story, objective, constraints, success_criteria, difficulty, banner_image_url, setup_image_url, hint1, hint2, is_draft, position)
+        VALUES (${m.title}, ${m.story}, ${m.objective}, ${m.constraints}, ${m.success_criteria}, ${m.difficulty}, ${m.banner_image_url}, ${m.setup_image_url}, ${m.hint1}, ${m.hint2}, ${isDraft}, (SELECT COALESCE(MAX(position), 0) + 1 FROM missions))
         RETURNING *
       `;
       const mission = result[0];
 
       // A new mission only reaches the nephew once the ones before it are
       // done, so only tell him now if it is the one he will see.
-      const isCurrent = (await currentMission(sql))?.id === mission.id;
-      let notification: PushResult | null = null;
-      if (body.notify_kid === true && isCurrent) {
-        notification = await notify(
-          sql,
-          "kid",
-          newMissionMessage({ id: mission.id, title: mission.title }),
-        );
-      }
-      return json({ ...mission, is_current: isCurrent, notification }, 201);
+      return json(
+        { ...mission, ...(await announce(sql, mission, body.notify_kid)) },
+        201,
+      );
     }
 
     if (req.method === "PATCH") {
@@ -110,23 +151,60 @@ export default async (req: Request) =>
       const id = requireId(body.id);
 
       // Only the fields present in the body are updated.
-      const updates = FIELD_NAMES.filter((field) => body[field] !== undefined);
+      const updates: [string, unknown][] = FIELD_NAMES.filter(
+        (field) => body[field] !== undefined,
+      ).map((field) => [field, FIELDS[field](body[field])]);
+      if (body.is_draft !== undefined) {
+        updates.push(["is_draft", requireBoolean(body.is_draft, "is_draft")]);
+      }
       if (updates.length === 0) {
         return errorResponse(400, "No valid fields to update");
       }
-      const values = updates.map((field) => FIELDS[field](body[field]));
-      const setClause = updates
-        .map((field, index) => `${field} = $${index + 1}`)
-        .join(", ");
 
+      const before = await sql`SELECT is_draft FROM missions WHERE id = ${id}`;
+      if (before.length === 0) {
+        return errorResponse(404, "Mission not found");
+      }
+      const setClause = updates
+        .map(([field], index) => `${field} = $${index + 1}`)
+        .join(", ");
       const result = await sql.query(
         `UPDATE missions SET ${setClause} WHERE id = $${updates.length + 1} RETURNING *`,
-        [...values, id],
+        [...updates.map(([, value]) => value), id],
       );
       if (result.length === 0) {
         return errorResponse(404, "Mission not found");
       }
-      return json(result[0]);
+      const mission = result[0];
+
+      // Publishing a draft is like creating the mission for the nephew.
+      const published = before[0].is_draft && !mission.is_draft;
+      return json({
+        ...mission,
+        ...(await announce(sql, mission, published && body.notify_kid)),
+      });
+    }
+
+    // PUT - Put the missions in a new order: { order: [ids...] }, every
+    // mission exactly once.
+    if (req.method === "PUT") {
+      const body = await readJson(req);
+      const order = idList(body.order, "order");
+      const existing = await sql`SELECT id FROM missions`;
+      const known = new Set(existing.map((row) => row.id as number));
+      if (order.length !== known.size || order.some((id) => !known.has(id))) {
+        return errorResponse(
+          409,
+          "The missions changed in the meantime: reload and try again",
+        );
+      }
+      await sql`
+        UPDATE missions AS m
+        SET position = placed.position
+        FROM unnest(${order}::int[]) WITH ORDINALITY AS placed(id, position)
+        WHERE m.id = placed.id
+      `;
+      return json({ success: true });
     }
 
     if (req.method === "DELETE") {

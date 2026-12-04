@@ -21,7 +21,7 @@ import { NotificationToggle } from "../components/NotificationToggle";
 import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
 import { isVideoUrl } from "../lib/upload";
-import { describeReview } from "../lib/notificationResult";
+import { describePublished, describeReview } from "../lib/notificationResult";
 import { errorText } from "../lib/errors";
 import {
   clearAppBadge,
@@ -34,15 +34,21 @@ import {
   getAllMissions,
   deleteMission,
   getPushDevices,
+  reorderMissions,
+  updateMission,
 } from "../lib/api";
 import type {
   MissionWithSubmissions,
-  Mission,
   PushDevices,
   SubmissionStatus,
   SubmissionWithMission,
 } from "../types";
 import styles from "./Admin.module.css";
+
+interface Notice {
+  ok: boolean;
+  text: string;
+}
 
 export function Admin() {
   const { session, refresh } = useSession();
@@ -55,14 +61,14 @@ export function Admin() {
   const [filter, setFilter] = useState<"pending" | "all" | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
   // Result of the last action on a submission or a mission, shown on its card.
-  const [notices, setNotices] = useState<
-    Record<number, { ok: boolean; text: string }>
-  >({});
-  const [missionErrors, setMissionErrors] = useState<Record<number, string>>(
+  const [notices, setNotices] = useState<Record<number, Notice>>({});
+  const [missionNotices, setMissionNotices] = useState<Record<number, Notice>>(
     {}
   );
   const [pushDevices, setPushDevices] = useState<PushDevices | null>(null);
-  const [editingMission, setEditingMission] = useState<Mission | null>(null);
+  const [editingMission, setEditingMission] =
+    useState<MissionWithSubmissions | null>(null);
+  const [moving, setMoving] = useState(false);
 
   // `silent` refreshes keep the lists (and the scroll position) on screen.
   const fetchData = useCallback(async (silent = false) => {
@@ -70,7 +76,7 @@ export function Admin() {
       if (!silent) setLoading(true);
       const [submissionsData, missionsData] = await Promise.all([
         getSubmissions(),
-        getAllMissions(),
+        getAllMissions({ drafts: true }),
       ]);
       setSubmissions(submissionsData);
       setMissions(missionsData);
@@ -143,20 +149,82 @@ export function Admin() {
     }
   };
 
+  // Missions come in Thomas's order. The ones to come stay in it; the
+  // ones the nephew succeeded show last first.
+  const isApproved = (mission: MissionWithSubmissions) =>
+    mission.submissions.some((s) => s.status === "approved");
+  const upcomingMissions = missions.filter((mission) => !isApproved(mission));
+  const doneMissions = missions.filter(isApproved).reverse();
+  // The mission next to `mission` in the ones to come, up (-1) or down (1).
+  const neighbor = (mission: MissionWithSubmissions, step: -1 | 1) =>
+    upcomingMissions[upcomingMissions.indexOf(mission) + step];
+
+  const showMissionNotice = (id: number, notice: Notice | null) =>
+    setMissionNotices((all) => {
+      const rest = { ...all };
+      if (notice) rest[id] = notice;
+      else delete rest[id];
+      return rest;
+    });
+
   const handleDeleteMission = async (id: number) => {
     if (!confirm("Supprimer cette mission et toutes ses soumissions ?")) return;
     try {
       await deleteMission(id);
       await fetchData(true);
     } catch (err) {
-      setMissionErrors((all) => ({
-        ...all,
-        [id]: `Impossible de supprimer : ${errorText(err)}`,
-      }));
+      showMissionNotice(id, {
+        ok: false,
+        text: `Impossible de supprimer : ${errorText(err)}`,
+      });
     }
   };
 
-  const handleEditMission = (mission: Mission) => {
+  const handlePublish = async (mission: MissionWithSubmissions) => {
+    try {
+      const saved = await updateMission(mission.id, {
+        is_draft: false,
+        notify_kid: true,
+      });
+      showMissionNotice(mission.id, { ok: true, text: describePublished(saved) });
+      await fetchData(true);
+    } catch (err) {
+      showMissionNotice(mission.id, {
+        ok: false,
+        text: `Impossible de publier : ${errorText(err)}`,
+      });
+    }
+  };
+
+  // Swaps a mission with the next one up (-1) or down (1) in the list of
+  // missions to come, then saves the whole order.
+  const handleMove = async (mission: MissionWithSubmissions, step: -1 | 1) => {
+    const other = neighbor(mission, step);
+    if (!other) return;
+    const order = missions.map((m) => m.id);
+    const from = order.indexOf(mission.id);
+    const to = order.indexOf(other.id);
+    [order[from], order[to]] = [order[to], order[from]];
+
+    setMoving(true);
+    showMissionNotice(mission.id, null);
+    // Show the new order right away; the server says which one is current.
+    setMissions((all) =>
+      order.map((id) => all.find((m) => m.id === id) as MissionWithSubmissions)
+    );
+    try {
+      await reorderMissions(order);
+    } catch (err) {
+      showMissionNotice(mission.id, {
+        ok: false,
+        text: `Impossible de déplacer la mission : ${errorText(err)}`,
+      });
+    }
+    await fetchData(true);
+    setMoving(false);
+  };
+
+  const handleEditMission = (mission: MissionWithSubmissions) => {
     setEditingMission(mission);
   };
 
@@ -183,13 +251,119 @@ export function Admin() {
           ...submissions.filter((s) => s.status !== "pending"),
         ];
 
-  // The mission the nephew sees: the oldest one without an approved
-  // submission (same rule as the server).
-  const isApproved = (mission: MissionWithSubmissions) =>
-    mission.submissions.some((s) => s.status === "approved");
-  const currentMissionId = [...missions]
-    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
-    .find((mission) => !isApproved(mission))?.id;
+  const renderMission = (
+    mission: MissionWithSubmissions,
+    upcoming: boolean
+  ) => {
+    const notice = missionNotices[mission.id];
+    return (
+      <Card key={mission.id} className={styles.missionCard}>
+        <Flex justify="between" align="start" gap="3" wrap="wrap">
+          <Box style={{ flex: 1, minWidth: "12rem" }}>
+            <Flex align="center" gap="2" mb="2" wrap="wrap">
+              <Text size="1" color="gray">
+                #{mission.id}
+              </Text>
+              <DifficultyBadge difficulty={mission.difficulty} />
+              {mission.is_current && (
+                <Badge color="cyan" size="1">
+                  🎯 En cours
+                </Badge>
+              )}
+              {mission.is_draft && (
+                <Badge color="amber" size="1">
+                  📝 Brouillon
+                </Badge>
+              )}
+              {isApproved(mission) && (
+                <Badge color="green" size="1">
+                  ✅ Validée
+                </Badge>
+              )}
+              {mission.submissions.length > 0 && (
+                <Badge color="gray" size="1">
+                  {mission.submissions.length} soumission
+                  {mission.submissions.length > 1 ? "s" : ""}
+                </Badge>
+              )}
+            </Flex>
+            <Heading size="4" className={styles.missionTitle}>
+              {mission.title}
+            </Heading>
+            <Text size="2" color="gray">
+              {mission.objective}
+            </Text>
+            <Text size="1" color="gray" mt="2" style={{ display: "block" }}>
+              Créée le{" "}
+              {new Date(mission.created_at).toLocaleDateString("fr-FR")}
+            </Text>
+          </Box>
+          <Flex gap="2" wrap="wrap" justify="end">
+            {upcoming && upcomingMissions.length > 1 && (
+              <>
+                <Button
+                  variant="soft"
+                  color="gray"
+                  size="1"
+                  aria-label={`Monter « ${mission.title} »`}
+                  disabled={moving || !neighbor(mission, -1)}
+                  onClick={() => handleMove(mission, -1)}
+                >
+                  ⬆️
+                </Button>
+                <Button
+                  variant="soft"
+                  color="gray"
+                  size="1"
+                  aria-label={`Descendre « ${mission.title} »`}
+                  disabled={moving || !neighbor(mission, 1)}
+                  onClick={() => handleMove(mission, 1)}
+                >
+                  ⬇️
+                </Button>
+              </>
+            )}
+            {mission.is_draft && (
+              <Button
+                color="green"
+                size="1"
+                onClick={() => handlePublish(mission)}
+              >
+                🚀 Publier
+              </Button>
+            )}
+            <Button
+              variant="soft"
+              color="blue"
+              size="1"
+              onClick={() => handleEditMission(mission)}
+            >
+              ✏️ Modifier
+            </Button>
+            <Button
+              variant="soft"
+              color="red"
+              size="1"
+              onClick={() => handleDeleteMission(mission.id)}
+            >
+              🗑️ Supprimer
+            </Button>
+          </Flex>
+        </Flex>
+        {notice && (
+          <Text
+            as="p"
+            size="2"
+            mt="2"
+            color={notice.ok ? "green" : "red"}
+            role={notice.ok ? "status" : "alert"}
+          >
+            {notice.text}
+          </Text>
+        )}
+      </Card>
+    );
+  };
 
   const getStatusBadge = (status: SubmissionStatus) => {
     switch (status) {
@@ -289,78 +463,42 @@ export function Admin() {
                 <Text>Aucune mission créée.</Text>
               </Box>
             ) : (
-              <Box className={styles.missionsList}>
-                {missions.map((mission) => (
-                  <Card key={mission.id} className={styles.missionCard}>
-                    <Flex justify="between" align="start" gap="3">
-                      <Box style={{ flex: 1 }}>
-                        <Flex align="center" gap="2" mb="2">
-                          <Text size="1" color="gray">
-                            #{mission.id}
-                          </Text>
-                          <DifficultyBadge difficulty={mission.difficulty} />
-                          {mission.id === currentMissionId && (
-                            <Badge color="cyan" size="1">
-                              🎯 En cours
-                            </Badge>
-                          )}
-                          {isApproved(mission) && (
-                            <Badge color="green" size="1">
-                              ✅ Validée
-                            </Badge>
-                          )}
-                          {mission.submissions.length > 0 && (
-                            <Badge color="gray" size="1">
-                              {mission.submissions.length} soumission
-                              {mission.submissions.length > 1 ? "s" : ""}
-                            </Badge>
-                          )}
-                        </Flex>
-                        <Heading size="4" className={styles.missionTitle}>
-                          {mission.title}
-                        </Heading>
-                        <Text size="2" color="gray">
-                          {mission.objective}
-                        </Text>
-                        <Text
-                          size="1"
-                          color="gray"
-                          mt="2"
-                          style={{ display: "block" }}
-                        >
-                          Créée le{" "}
-                          {new Date(mission.created_at).toLocaleDateString(
-                            "fr-FR"
-                          )}
-                        </Text>
-                      </Box>
-                      <Flex gap="2">
-                        <Button
-                          variant="soft"
-                          color="blue"
-                          size="1"
-                          onClick={() => handleEditMission(mission)}
-                        >
-                          ✏️ Modifier
-                        </Button>
-                        <Button
-                          variant="soft"
-                          color="red"
-                          size="1"
-                          onClick={() => handleDeleteMission(mission.id)}
-                        >
-                          🗑️ Supprimer
-                        </Button>
-                      </Flex>
-                    </Flex>
-                    {missionErrors[mission.id] && (
-                      <Text as="p" size="2" color="red" mt="2" role="alert">
-                        {missionErrors[mission.id]}
-                      </Text>
+              <>
+                <Heading as="h2" size="4" mb="1">
+                  🗺️ Prochaines missions
+                </Heading>
+                <Text as="p" size="2" color="gray" mb="3">
+                  Ton neveu les fait dans cet ordre, en sautant les brouillons.
+                  Les flèches changent l'ordre.
+                </Text>
+                {upcomingMissions.length === 0 ? (
+                  <Box className={styles.emptyState} mb="5">
+                    <Text>
+                      🎉 Ton neveu a réussi toutes ses missions. Crée la suivante
+                      dans « Nouvelle mission ».
+                    </Text>
+                  </Box>
+                ) : (
+                  <Box className={styles.missionsList} mb="5">
+                    {upcomingMissions.map((mission) =>
+                      renderMission(mission, true)
                     )}
-                  </Card>
-                ))}
-              </Box>
+                  </Box>
+                )}
+
+                {doneMissions.length > 0 && (
+                  <>
+                    <Heading as="h2" size="4" mb="3">
+                      ✅ Missions réussies ({doneMissions.length})
+                    </Heading>
+                    <Box className={styles.missionsList}>
+                      {doneMissions.map((mission) =>
+                        renderMission(mission, false)
+                      )}
+                    </Box>
+                  </>
+                )}
+              </>
             )}
           </Tabs.Content>
 

@@ -11,10 +11,17 @@ import {
   Heading,
 } from "@radix-ui/themes";
 import { createMission, updateMission } from "../../lib/api";
-import { describeNewMission } from "../../lib/notificationResult";
+import {
+  describeNewMission,
+  describePublished,
+} from "../../lib/notificationResult";
 import { errorText } from "../../lib/errors";
 import { MediaUpload } from "../MediaUpload";
-import type { CreateMissionInput, Difficulty, Mission } from "../../types";
+import type {
+  CreateMissionInput,
+  Difficulty,
+  MissionWithSubmissions,
+} from "../../types";
 import styles from "./MissionForm.module.css";
 
 const difficulties: { value: Difficulty; label: string }[] = [
@@ -26,7 +33,7 @@ const difficulties: { value: Difficulty; label: string }[] = [
 interface MissionFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
-  mission?: Mission | null;
+  mission?: MissionWithSubmissions | null;
 }
 
 export function MissionForm({
@@ -35,6 +42,9 @@ export function MissionForm({
   mission,
 }: MissionFormProps) {
   const isEditing = !!mission;
+  // A mission the nephew has started stays published.
+  const canBeDraft =
+    !mission || mission.is_draft || mission.submissions.length === 0;
 
   const [title, setTitle] = useState("");
   const [story, setStory] = useState("");
@@ -46,6 +56,7 @@ export function MissionForm({
   const [setupImageUrl, setSetupImageUrl] = useState("");
   const [hint1, setHint1] = useState("");
   const [hint2, setHint2] = useState("");
+  const [isDraft, setIsDraft] = useState(false);
   const [notifyKid, setNotifyKid] = useState(true);
   const [uploadsInProgress, setUploadsInProgress] = useState(0);
   const trackUpload = (uploading: boolean) =>
@@ -68,6 +79,7 @@ export function MissionForm({
       setSetupImageUrl(mission.setup_image_url || "");
       setHint1(mission.hint1 || "");
       setHint2(mission.hint2 || "");
+      setIsDraft(mission.is_draft);
     }
   }, [mission]);
 
@@ -82,6 +94,7 @@ export function MissionForm({
     setSetupImageUrl("");
     setHint1("");
     setHint2("");
+    setIsDraft(false);
   };
 
   const handleSubmit = useCallback(
@@ -112,22 +125,32 @@ export function MissionForm({
           setup_image_url: setupImageUrl || undefined,
           hint1: hint1.trim() || undefined,
           hint2: hint2.trim() || undefined,
+          is_draft: isDraft,
         };
+        // Only a mission the nephew can see now is worth a notification.
+        const publishing = !isDraft && (!isEditing || mission.is_draft);
 
         if (isEditing) {
           // null removes an image or a hint that was emptied.
-          await updateMission(mission.id, {
+          const saved = await updateMission(mission.id, {
             ...data,
             banner_image_url: data.banner_image_url ?? null,
             setup_image_url: data.setup_image_url ?? null,
             hint1: data.hint1 ?? null,
             hint2: data.hint2 ?? null,
+            notify_kid: publishing && notifyKid,
           });
-          setSuccess("✅ Mission mise à jour !");
+          setSuccess(
+            publishing
+              ? describePublished(saved)
+              : saved.is_draft && !mission.is_draft
+                ? "📝 Mission remise en brouillon : ton neveu ne la voit plus."
+                : "✅ Mission mise à jour !"
+          );
         } else {
           const created = await createMission({
             ...data,
-            notify_kid: notifyKid,
+            notify_kid: publishing && notifyKid,
           });
           setSuccess(describeNewMission(created));
           resetForm();
@@ -162,6 +185,7 @@ export function MissionForm({
       setupImageUrl,
       hint1,
       hint2,
+      isDraft,
       notifyKid,
       onSuccess,
     ]
@@ -317,7 +341,19 @@ export function MissionForm({
             />
           </Box>
 
-          {!isEditing && (
+          {canBeDraft && (
+            <Text as="label" size="2">
+              <Flex gap="2" align="center">
+                <Checkbox
+                  checked={isDraft}
+                  onCheckedChange={(checked) => setIsDraft(checked === true)}
+                />
+                📝 Garder en brouillon (ton neveu ne la verra pas)
+              </Flex>
+            </Text>
+          )}
+
+          {!isDraft && (!isEditing || mission.is_draft) && (
             <Text as="label" size="2">
               <Flex gap="2" align="center">
                 <Checkbox
@@ -354,7 +390,11 @@ export function MissionForm({
                 ? "Mise à jour..."
                 : "Création en cours..."
               : isEditing
-              ? "💾 Enregistrer les modifications"
+              ? mission.is_draft && !isDraft
+                ? "🚀 Publier la mission"
+                : "💾 Enregistrer les modifications"
+              : isDraft
+              ? "📝 Enregistrer le brouillon"
               : "🎯 Créer la mission"}
           </Button>
         </Flex>

@@ -14,6 +14,8 @@ export const mission: Mission = {
   hint1: "Utilise une boucle",
   hint2: null,
   created_at: "2026-01-01T00:00:00Z",
+  position: 1,
+  is_draft: false,
 };
 
 export function review(
@@ -89,6 +91,8 @@ export async function mockApi(page: Page, api: MockApi) {
       body = api.session ?? kidSession;
     } else if (path === "missions" && url.searchParams.get("current")) {
       body = api.current ?? null;
+    } else if (path === "missions" && route.request().method() === "PUT") {
+      body = { success: true };
     } else if (path === "missions") {
       body = api.all ?? [];
     } else if (
