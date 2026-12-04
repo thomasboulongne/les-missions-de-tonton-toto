@@ -124,3 +124,22 @@ export function responseWindow(
   const partial = range !== null || end < size - 1;
   return { start, end, partial };
 }
+
+// Resized photos come in these widths (and heights) only, so a handful of
+// copies per photo serves every screen, and nobody can fill the cache by
+// asking for one copy per pixel.
+export const RESIZE_SIZES = [160, 320, 480, 640, 800, 1024, 1280, 1600, 1920];
+
+/**
+ * A requested width or height, rounded up to the next size in
+ * RESIZE_SIZES (the largest one at most), or undefined when not given.
+ */
+export function snapSize(value: string | null): number | undefined {
+  if (value === null) return undefined;
+  const size = Number.parseInt(value, 10);
+  if (!Number.isFinite(size) || size <= 0) return undefined;
+  return (
+    RESIZE_SIZES.find((step) => step >= size) ??
+    RESIZE_SIZES[RESIZE_SIZES.length - 1]
+  );
+}

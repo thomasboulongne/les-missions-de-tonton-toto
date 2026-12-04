@@ -21,6 +21,11 @@ test("shows the current mission", async ({ page }) => {
     "1",
     VISIBLE,
   );
+  // Search engines are asked to leave the family's app alone.
+  await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+    "content",
+    "noindex, nofollow",
+  );
 });
 
 test("after an approval, celebrates and shows the next mission", async ({

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { chunkKey, parseRange, responseWindow } from "./media";
+import {
+  chunkKey,
+  parseRange,
+  RESIZE_SIZES,
+  responseWindow,
+  snapSize,
+} from "./media";
 
 describe("parseRange", () => {
   const size = 1000;
@@ -65,5 +71,36 @@ describe("responseWindow", () => {
 describe("chunkKey", () => {
   it("sorts chunks in order", () => {
     expect(chunkKey("uploads/a.mp4", 7)).toBe("chunks/uploads/a.mp4/00007");
+  });
+});
+
+describe("snapSize", () => {
+  it("rounds sizes up to one of a few widths", () => {
+    expect(snapSize("1")).toBe(160);
+    expect(snapSize("300")).toBe(320);
+    expect(snapSize("320")).toBe(320);
+    expect(snapSize("321")).toBe(480);
+    expect(snapSize("1024")).toBe(1024);
+    expect(snapSize("1536")).toBe(1600);
+  });
+
+  it("caps sizes at the largest width", () => {
+    expect(snapSize("2000")).toBe(1920);
+    expect(snapSize("99999")).toBe(1920);
+  });
+
+  it("ignores missing and invalid sizes", () => {
+    expect(snapSize(null)).toBeUndefined();
+    expect(snapSize("")).toBeUndefined();
+    expect(snapSize("0")).toBeUndefined();
+    expect(snapSize("-5")).toBeUndefined();
+    expect(snapSize("abc")).toBeUndefined();
+  });
+
+  it("leaves only a few sizes to store, whatever is asked", () => {
+    const sizes = new Set(
+      Array.from({ length: 3000 }, (_, i) => snapSize(String(i + 1))),
+    );
+    expect([...sizes]).toEqual(RESIZE_SIZES);
   });
 });

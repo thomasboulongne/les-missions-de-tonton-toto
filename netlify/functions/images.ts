@@ -9,6 +9,7 @@ import {
   mediaStore,
   parseRange,
   responseWindow,
+  snapSize,
 } from "../lib/media";
 import type { MediaMetadata } from "../lib/media";
 
@@ -23,6 +24,8 @@ const TRANSFORMABLE_TYPES = [
 
 // Formats this function can send back
 type OutputFormat = "webp" | "avif" | "jpeg" | "png" | "gif";
+
+const DEFAULT_QUALITY = 80;
 
 // Output format mapping
 const FORMAT_MAP: Record<string, OutputFormat> = {
@@ -55,17 +58,15 @@ function parseTransformOptions(
 ): TransformOptions {
   const params = url.searchParams;
 
-  // Parse width (max 2000px)
-  const w = params.get("w");
-  const width = w ? Math.min(Math.max(1, parseInt(w, 10)), 2000) : undefined;
-
-  // Parse height (max 2000px)
-  const h = params.get("h");
-  const height = h ? Math.min(Math.max(1, parseInt(h, 10)), 2000) : undefined;
+  // Width and height are rounded up to one of a few sizes (1920px max).
+  const width = snapSize(params.get("w"));
+  const height = snapSize(params.get("h"));
 
   // Parse quality (1-100, default 80)
-  const q = params.get("q");
-  const quality = q ? Math.min(Math.max(1, parseInt(q, 10)), 100) : 80;
+  const q = Number.parseInt(params.get("q") ?? "", 10);
+  const quality = Number.isFinite(q)
+    ? Math.min(Math.max(1, q), 100)
+    : DEFAULT_QUALITY;
 
   // Parse fit mode
   const fitParam = params.get("fit");
@@ -125,14 +126,29 @@ function needsTransformation(options: TransformOptions): boolean {
   return !!(options.width || options.height || options.format);
 }
 
+/**
+ * Only the copies the app itself asks for (a width, the default quality and
+ * fit) are kept, so each photo has a few dozen stored copies at most. Other
+ * combinations are resized on every request.
+ */
+function isStored(options: TransformOptions): boolean {
+  return (
+    options.height === undefined &&
+    options.quality === DEFAULT_QUALITY &&
+    options.fit === "cover"
+  );
+}
+
 // Each response stays under Netlify's 6 MB buffered response limit.
 const MAX_RESPONSE_BYTES = CHUNK_SIZE;
 
 // Uploaded media are the nephew's photos and videos: browsers may cache
 // them, shared caches (the CDN) must not, since access depends on a cookie.
+// Search engines must not list them.
 const MEDIA_HEADERS = {
   "Cache-Control": "private, max-age=31536000, immutable",
   "X-Content-Type-Options": "nosniff",
+  "X-Robots-Tag": "noindex",
 };
 
 function rangeResponse(
@@ -222,6 +238,7 @@ export default async (req: Request, context: Context) => {
 
   const options = parseTransformOptions(url, req.headers.get("Accept"));
   const transform = needsTransformation(options);
+  const stored = transform && isStored(options);
 
   try {
     const cacheStore = getStore({
@@ -230,7 +247,7 @@ export default async (req: Request, context: Context) => {
     });
 
     // Resized versions are cached: check before loading the original.
-    if (transform) {
+    if (stored) {
       const cached = await cacheStore.getWithMetadata(
         generateCacheKey(key, options),
         {
@@ -308,19 +325,23 @@ export default async (req: Request, context: Context) => {
     ) as ArrayBuffer;
 
     // Cache the resized version without delaying the response.
-    context.waitUntil(
-      cacheStore
-        .set(generateCacheKey(key, options), body, {
-          metadata: { contentType: outputContentType },
-        })
-        .catch((error) => console.error("[images] cache write failed", error)),
-    );
+    if (stored) {
+      context.waitUntil(
+        cacheStore
+          .set(generateCacheKey(key, options), body, {
+            metadata: { contentType: outputContentType },
+          })
+          .catch((error) =>
+            console.error("[images] cache write failed", error),
+          ),
+      );
+    }
 
     return new Response(body, {
       headers: {
         ...MEDIA_HEADERS,
         "Content-Type": outputContentType,
-        "X-Cache": "MISS",
+        "X-Cache": stored ? "MISS" : "BYPASS",
       },
     });
   } catch (error) {

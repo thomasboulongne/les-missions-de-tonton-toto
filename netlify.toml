@@ -10,6 +10,13 @@
   autoLaunch = false
   framework = "#custom"
 
+# A family app: keep every page out of search engines (index.html also
+# says so, for pages served by the SPA fallback).
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Robots-Tag = "noindex, nofollow"
+
 [[redirects]]
   from = "/api/*"
   to = "/.netlify/functions/:splat"

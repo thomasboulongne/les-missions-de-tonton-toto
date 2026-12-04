@@ -52,6 +52,8 @@ Par défaut, il n'y a ni code ni mot de passe : toute personne qui a le lien du 
 
 Changer `ADMIN_PASSWORD` ou `FAMILY_CODE` déconnecte tous les appareils qui utilisaient l'ancienne valeur. Après 10 essais ratés en 15 minutes, une adresse IP doit attendre avant de réessayer.
 
+Avec ou sans codes, le site demande aux moteurs de recherche de ne pas l'indexer (en-tête `X-Robots-Tag: noindex` et balise `<meta name="robots">`), photos et vidéos comprises.
+
 ## Photos et vidéos
 
 Les fonctions Netlify acceptent au plus ~4,5 Mo par requête et renvoient au plus 6 Mo. Pour que les vidéos de téléphone passent :
@@ -61,6 +63,8 @@ Les fonctions Netlify acceptent au plus ~4,5 Mo par requête et renvoient au plu
 - les vidéos sont relues par plages d'octets (`Range`), comme le demandent les lecteurs vidéo (Safari sur iPhone/iPad n'affiche pas une vidéo sans cela).
 
 Le bouton « Envoyer ! » reste désactivé tant qu'un envoi est en cours.
+
+Les photos redimensionnées n'existent qu'en quelques largeurs (de 160 à 1920 px, la taille demandée est arrondie au-dessus), et seules les copies que l'app demande elle-même sont gardées en cache : quelques dizaines par photo au plus, quoi qu'on demande à `/images`.
 
 ## Configuration des notifications push
 
