@@ -29,6 +29,7 @@ const CONTENT_KEYS = [
   "progress",
   "subtitle",
   "missionCard",
+  "actions",
   "noMissionState",
 ] as const satisfies readonly (keyof AnimationElements)[];
 
@@ -44,13 +45,38 @@ function prefersReducedMotion(): boolean {
   );
 }
 
+// The full entrance plays on the first visit of the day. Later visits (and
+// coming back from the mission book) go straight to the mission.
+const INTRO_DAY_KEY = "home-intro-day";
+
+function today(): string {
+  return new Date().toDateString();
+}
+
+function introPlayedToday(): boolean {
+  try {
+    return localStorage.getItem(INTRO_DAY_KEY) === today();
+  } catch {
+    return false;
+  }
+}
+
+function rememberIntroPlayed(): void {
+  try {
+    localStorage.setItem(INTRO_DAY_KEY, today());
+  } catch {
+    // Storage blocked: the entrance plays on every visit, as it used to.
+  }
+}
+
 export function useHomeAnimations() {
   const elements = useAnimationStore((state) => state.elements);
   const reset = useAnimationStore((state) => state.reset);
   const [reduceMotion] = useState(prefersReducedMotion);
+  const [skipEntrance] = useState(() => reduceMotion || introPlayedToday());
   const [headerReachedContent, setHeaderReachedContent] = useState(false);
-  // With reduced motion, content is shown immediately.
-  const contentUnlocked = reduceMotion || headerReachedContent;
+  // Without the entrance, content comes in at once.
+  const contentUnlocked = skipEntrance || headerReachedContent;
   const headerTimelineRef = useRef<gsap.core.Timeline | null>(null);
   const revealedRef = useRef(new WeakSet<Element>());
 
@@ -60,7 +86,7 @@ export function useHomeAnimations() {
   useEffect(() => {
     if (!svgBanner || !heading) return;
 
-    if (reduceMotion) {
+    if (skipEntrance) {
       gsap.set(
         [
           svgBanner.arc,
@@ -73,6 +99,7 @@ export function useHomeAnimations() {
       return;
     }
 
+    rememberIntroPlayed();
     const tl = createHeaderTimeline(svgBanner, heading);
     tl.call(() => setHeaderReachedContent(true), [], CONTENT_START_DELAY);
     tl.eventCallback("onComplete", () => setHeaderReachedContent(true));
@@ -82,7 +109,7 @@ export function useHomeAnimations() {
       tl.kill();
       headerTimelineRef.current = null;
     };
-  }, [svgBanner, heading, reduceMotion]);
+  }, [svgBanner, heading, skipEntrance]);
 
   // 2. Content: reveal anything registered that hasn't been revealed yet
   useEffect(() => {

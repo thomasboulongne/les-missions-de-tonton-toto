@@ -81,6 +81,26 @@
   padding: 0.75rem;
 }
 
+/* "Ta mission": the goal in a box of its own, with a sticker-like edge. */
+.goal {
+  margin: 0 0 1.5rem;
+  padding: 1rem 1.25rem 1.125rem;
+  border: 2px solid var(--accent-7);
+  border-radius: 16px;
+  background: var(--color-panel-solid);
+  box-shadow: 0 3px 0 var(--accent-6);
+}
+
+.goalTitle {
+  margin: 0 0 0.5rem;
+  color: var(--accent-11);
+}
+
+.goalText {
+  margin: 0;
+  line-height: 1.6;
+}
+
 .setupImageContainer {
   margin-bottom: 1.5rem;
   border-radius: 12px;

@@ -32,6 +32,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 0.5rem;
   min-height: 50vh;
   text-align: center;
 }
@@ -53,61 +54,97 @@
   opacity: 0;
 }
 
+/* Everything done: a trophy, in gold. */
 .emptyState {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
-  padding: 3rem 2rem;
-  background: var(--accent-2);
+  gap: 0.75rem;
+  padding: 2.5rem 2rem;
+  background: var(--amber-2);
   border-radius: 16px;
-  border: 2px dashed var(--accent-6);
-  max-width: 400px;
+  border: 2px solid var(--amber-6);
+  max-width: 420px;
 }
 
+/* Waiting for Tonton: calm, in the app's own colour, not a warning. */
 .pendingState {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
-  padding: 3rem 2rem;
-  background: var(--amber-2);
+  padding: 2.5rem 2rem;
+  background: var(--accent-2);
   border-radius: 16px;
-  border: 2px solid var(--amber-6);
-  max-width: 400px;
+  border: 2px solid var(--accent-6);
+  max-width: 420px;
 }
 
 .archiveButton {
   margin-top: 1rem;
 }
 
-.actions {
-  margin-top: 2rem;
-  flex-wrap: wrap;
+/* The main button stays at the bottom of the screen while he reads the
+   mission (the content fades out under it), then settles in its place at
+   the end of the page. It clears the iPhone's home bar. */
+.actionBar {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 1.5rem -1rem 0;
+  padding: 1.25rem 1rem calc(0.75rem + var(--safe-bottom));
+  background: linear-gradient(
+    to top,
+    var(--color-background) 70%,
+    transparent
+  );
+  /* Revealed with the mission, not before it. */
+  opacity: 0;
 }
 
 .submitButton {
-  font-size: 1.1rem;
-  font-weight: 600;
-  padding: 0.75rem 1.5rem;
+  flex: 1;
+  max-width: 24rem;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+}
+
+.bookButton {
+  flex: none;
+  gap: 0.5rem;
 }
 
 @media (max-width: 640px) {
   .container {
     padding: 1rem;
   }
+}
 
-  .actions {
-    flex-direction: column;
-    align-items: stretch;
+/* On a phone the book is an icon, so the main button gets the room to
+   keep its words on one line. */
+@media (max-width: 480px) {
+  .actionBar {
+    gap: 0.5rem;
+    padding-left: 0.75rem;
+    padding-right: 0.75rem;
   }
 
-  .actions a {
-    width: 100%;
+  .submitButton {
+    padding: 0 0.75rem;
+    font-size: 1.0625rem;
+    white-space: nowrap;
   }
 
-  .actions a button {
-    width: 100%;
+  .bookButton {
+    width: 48px;
+    padding: 0;
+  }
+
+  .bookLabel {
+    display: none;
   }
 }
 

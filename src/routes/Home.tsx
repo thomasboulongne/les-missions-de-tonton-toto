@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from "react";
-import { Box, Button, Container, Text, Flex } from "@radix-ui/themes";
+import { Box, Button, Container, Text } from "@radix-ui/themes";
 import { Link } from "react-router-dom";
 import { MissionCard } from "../components/MissionCard";
 import { HintsSection } from "../components/HintsSection";
@@ -78,6 +78,7 @@ export function Home() {
   const subtitleRef = useAnimatedRef("subtitle");
   const noMissionRef = useAnimatedRef("noMissionState");
   const progressRef = useAnimatedRef("progress");
+  const actionsRef = useAnimatedRef("actions");
 
   const checkUnreadReviews = useCallback(async () => {
     try {
@@ -108,7 +109,7 @@ export function Home() {
       setCurrentSubmission(submissionData);
       if (progressData) setProgress(progressData);
     } catch {
-      setError("Impossible de charger la mission");
+      setError("Le robot n'arrive pas à joindre Tonton.");
     } finally {
       setLoading(false);
     }
@@ -176,11 +177,17 @@ export function Home() {
       <div className={styles.page}>
         <Header />
         <Container size="3" className={styles.container}>
-          <Box className={styles.error}>
-            <Text size="5" color="red">
-              {error}
+          <Box className={styles.error} role="alert">
+            <Text size="8" aria-hidden="true">
+              📡
             </Text>
-            <Button size="3" mt="4" onClick={() => fetchMission()}>
+            <Text size="5" weight="bold">
+              Oups ! {error}
+            </Text>
+            <Text size="3" color="gray">
+              Vérifie le Wi-Fi, puis réessaie.
+            </Text>
+            <Button size="3" mt="2" onClick={() => fetchMission()}>
               🔄 Réessayer
             </Button>
           </Box>
@@ -225,21 +232,25 @@ export function Home() {
             data-testid="all-complete"
           >
             <Box className={styles.emptyState}>
-              <Text size="5">🎉 Bravo !</Text>
+              <Text size="8" aria-hidden="true">
+                🏆
+              </Text>
+              <Text size="5" weight="bold">
+                Bravo, tu as fini toutes les missions !
+              </Text>
               <Text size="3">
-                Tu as terminé toutes les missions disponibles. Reviens bientôt
-                pour de nouvelles aventures !
+                Tonton Toto prépare la prochaine. Elle arrivera ici dès
+                qu'elle sera prête.
               </Text>
               <NotificationToggle variant="kid-mission" />
-              <Link to="/missions">
-                <Button
-                  size="3"
-                  variant="soft"
-                  className={styles.archiveButton}
-                >
-                  📚 Voir les archives
-                </Button>
-              </Link>
+              <Button
+                asChild
+                size="3"
+                variant="soft"
+                className={styles.archiveButton}
+              >
+                <Link to="/missions">📚 Mon carnet de missions</Link>
+              </Button>
             </Box>
           </div>
         )}
@@ -251,23 +262,24 @@ export function Home() {
             data-testid="pending-review"
           >
             <Box className={styles.pendingState}>
-              <Text size="6">⏳</Text>
-              <Text size="5" weight="bold">
-                En attente de validation
+              <Text size="8" aria-hidden="true">
+                📬
               </Text>
-              <Text size="3" color="gray">
-                Tonton Toto examine ta mission...
+              <Text size="5" weight="bold">
+                Ta mission est chez Tonton Toto
+              </Text>
+              <Text size="3">
+                Il la regarde et te répond bientôt. Sa réponse arrivera ici.
               </Text>
               <NotificationToggle variant="kid-review" />
-              <Link to="/missions">
-                <Button
-                  size="3"
-                  variant="soft"
-                  className={styles.archiveButton}
-                >
-                  📚 Voir les archives
-                </Button>
-              </Link>
+              <Button
+                asChild
+                size="3"
+                variant="soft"
+                className={styles.archiveButton}
+              >
+                <Link to="/missions">📚 Mon carnet de missions</Link>
+              </Button>
             </Box>
           </div>
         )}
@@ -292,7 +304,7 @@ export function Home() {
                 </Box>
               )}
 
-              <MissionCard mission={mission} animated />
+              <MissionCard mission={mission} animated checklist />
 
               <HintsSection
                 missionId={mission.id}
@@ -300,7 +312,13 @@ export function Home() {
                 hint2={mission.hint2}
               />
 
-              <Flex gap="3" className={styles.actions} justify={"center"}>
+              {/* Stays at the bottom of the screen while he reads, so the
+                  button is always one tap away, and settles here at the end. */}
+              <div
+                ref={actionsRef}
+                className={styles.actionBar}
+                data-testid="action-bar"
+              >
                 <Button
                   size="4"
                   className={styles.submitButton}
@@ -311,12 +329,20 @@ export function Home() {
                     : "🎉 J'ai terminé ma mission !"}
                 </Button>
 
-                <Link to="/missions">
-                  <Button size="4" variant="soft">
-                    📚 Archives
-                  </Button>
-                </Link>
-              </Flex>
+                <Button
+                  asChild
+                  size="4"
+                  variant="soft"
+                  className={styles.bookButton}
+                >
+                  <Link to="/missions" aria-label="Mon carnet de missions">
+                    <span aria-hidden="true">📚</span>
+                    <span className={styles.bookLabel} aria-hidden="true">
+                      Mon carnet
+                    </span>
+                  </Link>
+                </Button>
+              </div>
             </>
           )}
 

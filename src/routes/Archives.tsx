@@ -116,7 +116,7 @@ export function Archives() {
       </Link>
 
       <Heading size="7" className={styles.title}>
-        📚 Archives des missions
+        📚 Mon carnet de missions
       </Heading>
 
       <Text className={styles.subtitle}>
@@ -158,9 +158,6 @@ export function Archives() {
               <Flex justify="between" align="start" gap="3">
                 <Box className={styles.missionInfo}>
                   <Flex align="center" gap="2" mb="2">
-                    <Text size="1" color="gray">
-                      #{mission.id}
-                    </Text>
                     {hasApprovedSubmission(mission.submissions) ? (
                       <Badge color="green" size="1">
                         🎉 Réussi <span aria-hidden="true">{stickerFor(mission.id)}</span>
