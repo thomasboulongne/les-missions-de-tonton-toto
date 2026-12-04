@@ -1,0 +1,96 @@
+.panel {
+  margin-bottom: 1.5rem;
+  border: 1px solid var(--gray-6);
+}
+
+.header {
+  margin-bottom: 1rem;
+}
+
+.heading {
+  color: var(--accent-11);
+}
+
+.next {
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: var(--accent-3);
+  border: 1px solid var(--accent-6);
+}
+
+.idea {
+  border: 1px solid var(--gray-6);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.ideaButton {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 0.9rem;
+  border: none;
+  background: var(--gray-2);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.ideaButton:hover {
+  background: var(--gray-3);
+}
+
+.ideaBody {
+  padding: 0.9rem;
+}
+
+.choice {
+  min-width: 12rem;
+}
+
+.result {
+  padding: 1rem;
+  border-radius: 10px;
+  border: 1px solid var(--accent-6);
+  background: var(--color-panel-solid);
+}
+
+.preview {
+  line-height: 1.5;
+}
+
+.sectionTitle {
+  margin-bottom: 0.25rem;
+  color: var(--gray-12);
+}
+
+.list {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.list li {
+  margin-bottom: 0.25rem;
+}
+
+.tontonNote {
+  padding: 0.75rem;
+  border-radius: 8px;
+  background: var(--amber-2);
+  border: 1px dashed var(--amber-7);
+}
+
+.details {
+  padding: 0.5rem 0.75rem;
+  border-radius: 8px;
+  background: var(--gray-2);
+  font-size: var(--font-size-2);
+}
+
+.details summary {
+  cursor: pointer;
+  font-weight: 600;
+}

@@ -1,7 +1,8 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   Box,
   Button,
+  Callout,
   Checkbox,
   Flex,
   Text,
@@ -22,6 +23,7 @@ import type {
   Difficulty,
   MissionWithSubmissions,
 } from "../../types";
+import type { MissionDraft } from "../../missions/types";
 import styles from "./MissionForm.module.css";
 
 const difficulties: { value: Difficulty; label: string }[] = [
@@ -34,12 +36,18 @@ interface MissionFormProps {
   onSuccess?: () => void;
   onCancel?: () => void;
   mission?: MissionWithSubmissions | null;
+  /**
+   * A new mission to start from (a ready-made idea, or one from AI). Each
+   * new object fills the form again.
+   */
+  prefill?: MissionDraft | null;
 }
 
 export function MissionForm({
   onSuccess,
   onCancel,
   mission,
+  prefill,
 }: MissionFormProps) {
   const isEditing = !!mission;
   // A mission the nephew has started stays published.
@@ -64,6 +72,26 @@ export function MissionForm({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+  // Title of the idea the form was filled with, until the mission is created.
+  const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // Fill the form with an idea, keeping the images and options.
+  useEffect(() => {
+    if (!prefill || mission) return;
+    setTitle(prefill.title);
+    setStory(prefill.story);
+    setObjective(prefill.objective);
+    setConstraintsText(prefill.constraints.join("\n"));
+    setCriteriaText(prefill.success_criteria.join("\n"));
+    setDifficulty(prefill.difficulty);
+    setHint1(prefill.hint1);
+    setHint2(prefill.hint2);
+    setError(null);
+    setSuccess(null);
+    setPrefilledFrom(prefill.title);
+    containerRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [prefill, mission]);
 
   // Populate form when editing
   useEffect(() => {
@@ -154,6 +182,7 @@ export function MissionForm({
           });
           setSuccess(describeNewMission(created));
           resetForm();
+          setPrefilledFrom(null);
         }
 
         setTimeout(() => {
@@ -192,7 +221,7 @@ export function MissionForm({
   );
 
   return (
-    <Box className={styles.container}>
+    <Box className={styles.container} ref={containerRef}>
       <Flex justify="between" align="center" mb="4">
         <Heading
           size="5"
@@ -209,6 +238,15 @@ export function MissionForm({
           </Button>
         )}
       </Flex>
+
+      {prefilledFrom && !isEditing && (
+        <Callout.Root color="cyan" mb="4">
+          <Callout.Text>
+            ✨ Rempli avec « {prefilledFrom} ». Relis-la, change ce que tu
+            veux, ajoute une image si tu en as une, puis crée la mission.
+          </Callout.Text>
+        </Callout.Root>
+      )}
 
       <form onSubmit={handleSubmit}>
         <Flex direction="column" gap="4">

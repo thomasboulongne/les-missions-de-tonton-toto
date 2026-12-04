@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, lazy, Suspense } from "react";
 import {
   Box,
   Container,
@@ -44,7 +44,15 @@ import type {
   SubmissionStatus,
   SubmissionWithMission,
 } from "../types";
+import type { MissionDraft } from "../missions/types";
 import styles from "./Admin.module.css";
+
+// The ready-made missions are only needed here: load them with the tab.
+const MissionIdeas = lazy(() =>
+  import("../components/MissionIdeas").then((m) => ({
+    default: m.MissionIdeas,
+  }))
+);
 
 interface Notice {
   ok: boolean;
@@ -74,6 +82,8 @@ export function Admin() {
   const [pushDevices, setPushDevices] = useState<PushDevices | null>(null);
   const [editingMission, setEditingMission] =
     useState<MissionWithSubmissions | null>(null);
+  // An idea picked to fill the new mission form.
+  const [idea, setIdea] = useState<MissionDraft | null>(null);
   const [moving, setMoving] = useState(false);
 
   // `silent` refreshes keep the lists (and the scroll position) on screen.
@@ -452,7 +462,19 @@ export function Admin() {
 
         <Box pt="4">
           <Tabs.Content value="new">
-            <MissionForm onSuccess={() => fetchData(true)} />
+            <Suspense
+              fallback={<Text color="gray">Chargement des idées…</Text>}
+            >
+              <MissionIdeas missions={missions} onUse={setIdea} />
+            </Suspense>
+            <MissionForm
+              prefill={idea}
+              onSuccess={() => {
+                // Created: coming back to this tab starts from an empty form.
+                setIdea(null);
+                fetchData(true);
+              }}
+            />
           </Tabs.Content>
 
           <Tabs.Content value="missions">
