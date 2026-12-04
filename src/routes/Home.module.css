@@ -106,3 +106,14 @@
     width: 100%;
   }
 }
+
+.standingAdvice {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  margin-bottom: 1.5rem;
+  padding: 1rem 1.25rem;
+  background: var(--amber-2);
+  border: 2px solid var(--amber-6);
+  border-radius: 16px;
+}

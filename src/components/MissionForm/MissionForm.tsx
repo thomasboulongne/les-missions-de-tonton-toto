@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Button,
+  Checkbox,
   Flex,
   Text,
   TextArea,
@@ -10,7 +11,9 @@ import {
   Heading,
 } from "@radix-ui/themes";
 import { createMission, updateMission } from "../../lib/api";
-import { ImageUpload } from "../ImageUpload";
+import { describeNewMission } from "../../lib/notificationResult";
+import { errorText } from "../../lib/errors";
+import { MediaUpload } from "../MediaUpload";
 import type { CreateMissionInput, Difficulty, Mission } from "../../types";
 import styles from "./MissionForm.module.css";
 
@@ -43,9 +46,13 @@ export function MissionForm({
   const [setupImageUrl, setSetupImageUrl] = useState("");
   const [hint1, setHint1] = useState("");
   const [hint2, setHint2] = useState("");
+  const [notifyKid, setNotifyKid] = useState(true);
+  const [uploadsInProgress, setUploadsInProgress] = useState(0);
+  const trackUpload = (uploading: boolean) =>
+    setUploadsInProgress((count) => Math.max(0, count + (uploading ? 1 : -1)));
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   // Populate form when editing
   useEffect(() => {
@@ -57,7 +64,6 @@ export function MissionForm({
       setCriteriaText(mission.success_criteria.join("\n"));
       setDifficulty(mission.difficulty);
 
-      console.log(mission.difficulty);
       setBannerImageUrl(mission.banner_image_url || "");
       setSetupImageUrl(mission.setup_image_url || "");
       setHint1(mission.hint1 || "");
@@ -95,7 +101,6 @@ export function MissionForm({
           .map((c) => c.trim())
           .filter((c) => c.length > 0);
 
-        console.log(difficulty);
         const data: CreateMissionInput = {
           title,
           story,
@@ -105,30 +110,40 @@ export function MissionForm({
           difficulty,
           banner_image_url: bannerImageUrl || undefined,
           setup_image_url: setupImageUrl || undefined,
-          hint1: hint1 || undefined,
-          hint2: hint2 || undefined,
+          hint1: hint1.trim() || undefined,
+          hint2: hint2.trim() || undefined,
         };
 
         if (isEditing) {
-          await updateMission(mission.id, data);
+          // null removes an image or a hint that was emptied.
+          await updateMission(mission.id, {
+            ...data,
+            banner_image_url: data.banner_image_url ?? null,
+            setup_image_url: data.setup_image_url ?? null,
+            hint1: data.hint1 ?? null,
+            hint2: data.hint2 ?? null,
+          });
+          setSuccess("✅ Mission mise à jour !");
         } else {
-          await createMission(data);
-        }
-        setSuccess(true);
-
-        if (!isEditing) {
+          const created = await createMission({
+            ...data,
+            notify_kid: notifyKid,
+          });
+          setSuccess(describeNewMission(created));
           resetForm();
         }
 
         setTimeout(() => {
-          setSuccess(false);
+          setSuccess(null);
           onSuccess?.();
-        }, 2000);
-      } catch {
+        }, 4000);
+      } catch (err) {
         setError(
-          isEditing
-            ? "Erreur lors de la mise à jour de la mission"
-            : "Erreur lors de la création de la mission"
+          `${
+            isEditing
+              ? "Impossible de mettre à jour la mission"
+              : "Impossible de créer la mission"
+          } : ${errorText(err)}`
         );
       } finally {
         setIsSubmitting(false);
@@ -147,6 +162,7 @@ export function MissionForm({
       setupImageUrl,
       hint1,
       hint2,
+      notifyKid,
       onSuccess,
     ]
   );
@@ -169,15 +185,6 @@ export function MissionForm({
           </Button>
         )}
       </Flex>
-
-      {success && (
-        <Box className={styles.successMessage}>
-          ✅{" "}
-          {isEditing
-            ? "Mission mise à jour avec succès !"
-            : "Mission créée avec succès !"}
-        </Box>
-      )}
 
       <form onSubmit={handleSubmit}>
         <Flex direction="column" gap="4">
@@ -246,7 +253,7 @@ export function MissionForm({
 
           <Box>
             <Text as="label" size="2" weight="bold" className={styles.label}>
-              Difficulté {mission?.difficulty}
+              Difficulté
             </Text>
             <Select.Root
               key={`difficulty-${mission?.id ?? "new"}`}
@@ -268,18 +275,22 @@ export function MissionForm({
             </Select.Root>
           </Box>
 
-          <ImageUpload
+          <MediaUpload
             label="Image bannière"
             value={bannerImageUrl}
             onChange={setBannerImageUrl}
             placeholder="Glissez une image de bannière ou cliquez pour parcourir"
+            acceptVideo={false}
+            onUploadingChange={trackUpload}
           />
 
-          <ImageUpload
+          <MediaUpload
             label="Image de configuration"
             value={setupImageUrl}
             onChange={setSetupImageUrl}
             placeholder="Glissez une image de configuration ou cliquez pour parcourir"
+            acceptVideo={false}
+            onUploadingChange={trackUpload}
           />
 
           <Box>
@@ -306,19 +317,39 @@ export function MissionForm({
             />
           </Box>
 
+          {!isEditing && (
+            <Text as="label" size="2">
+              <Flex gap="2" align="center">
+                <Checkbox
+                  checked={notifyKid}
+                  onCheckedChange={(checked) => setNotifyKid(checked === true)}
+                />
+                🔔 Envoyer une notification à mon neveu
+              </Flex>
+            </Text>
+          )}
+
           {error && (
-            <Text color="red" size="2">
+            <Text color="red" size="2" role="alert">
               {error}
             </Text>
+          )}
+
+          {success && (
+            <Box className={styles.successMessage} role="status">
+              {success}
+            </Box>
           )}
 
           <Button
             type="submit"
             size="3"
-            disabled={isSubmitting}
+            disabled={isSubmitting || uploadsInProgress > 0}
             className={styles.submitButton}
           >
-            {isSubmitting
+            {uploadsInProgress > 0
+              ? "⏳ Attends la fin de l'envoi des images..."
+              : isSubmitting
               ? isEditing
                 ? "Mise à jour..."
                 : "Création en cours..."

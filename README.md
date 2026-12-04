@@ -8,14 +8,14 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Indices progressifs** : Deux indices cachés que l'enfant peut révéler progressivement
 - **Soumission de mission** : Formulaire pour décrire comment s'est passée la mission
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
-- **Notifications push** : L'enfant reçoit une notification quand sa mission est revue (même si l'app est fermée)
+- **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
 - **Archives** : Historique de toutes les missions avec leurs soumissions et statuts
-- **Administration** : Création de missions, review avec "Approuver" / "À retravailler" + message personnalisé
+- **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
 
 ## Stack technique
 
 - React (Vite) + TypeScript
-- React Router v6
+- React Router v7
 - Radix UI + Radix Themes
 - CSS Modules
 - Netlify Functions
@@ -37,12 +37,41 @@ npx netlify dev
 ## Configuration de la base de données
 
 1. Créer une base de données Neon sur [neon.tech](https://neon.tech)
-2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`)
+2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`). Avec Netlify DB, la variable `NETLIFY_DATABASE_URL` qu'il crée suffit.
 3. Exécuter le script SQL dans `db/schema.sql` pour créer les tables
+
+## Accès et mots de passe
+
+Par défaut, il n'y a ni code ni mot de passe : toute personne qui a le lien du site peut voir les missions et utiliser `/admin`. Pour protéger le site, ajouter l'une des variables suivantes ou les deux dans les variables d'environnement Netlify (Site configuration > Environment variables), puis redéployer :
+
+- `ADMIN_PASSWORD` (optionnel) : le mot de passe de Tonton Toto pour `/admin` (créer et modifier les missions, valider les soumissions). Sans cette variable, l'administration est aussi ouverte que le côté enfant.
+- `FAMILY_CODE` (optionnel) : le code secret que l'enfant tape une fois sur sa tablette. Il protège les missions, les soumissions, les photos et les vidéos. Les majuscules et les espaces autour sont ignorés. Choisir au moins 6 caractères. Sans cette variable, le côté enfant est ouvert à toute personne qui a le lien.
+- `SESSION_SECRET` (optionnel) : clé qui signe les cookies de connexion. Si elle est absente, une clé aléatoire est générée une fois et gardée dans Netlify Blobs.
+
+Changer `ADMIN_PASSWORD` ou `FAMILY_CODE` déconnecte tous les appareils qui utilisaient l'ancienne valeur. Après 10 essais ratés en 15 minutes, une adresse IP doit attendre avant de réessayer.
+
+## Photos et vidéos
+
+Les fonctions Netlify acceptent au plus ~4,5 Mo par requête et renvoient au plus 6 Mo. Pour que les vidéos de téléphone passent :
+
+- les grosses photos sont réduites dans le navigateur (2000 px max) avant l'envoi, puis converties en WebP par le serveur (avec l'orientation de l'appareil photo) ;
+- les vidéos (jusqu'à 200 Mo) sont envoyées par morceaux de 4 Mo, 3 à la fois, avec nouvel essai en cas d'échec, et stockées en morceaux dans Netlify Blobs ;
+- les vidéos sont relues par plages d'octets (`Range`), comme le demandent les lecteurs vidéo (Safari sur iPhone/iPad n'affiche pas une vidéo sans cela).
+
+Le bouton « Envoyer ! » reste désactivé tant qu'un envoi est en cours.
 
 ## Configuration des notifications push
 
-Pour activer les notifications push (informer l'enfant quand sa mission est validée) :
+Qui reçoit quoi :
+
+| Événement                                   | Prévenu        | Ouvre     |
+| ------------------------------------------- | -------------- | --------- |
+| L'enfant envoie une mission                 | Tonton Toto    | `/admin`  |
+| Mission validée ou « à retravailler »       | l'enfant       | `/`       |
+| Nouveau message sur une mission déjà revue  | l'enfant       | `/`       |
+| Nouvelle mission (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
+
+Chaque appareil reçoit les notifications de la personne qui les a activées : le bouton de la page admin l'inscrit pour celles de Tonton Toto, ceux du côté enfant pour celles de l'enfant. L'appareil s'en souvient, sans connexion. Si `ADMIN_PASSWORD` est configuré, seul un appareil connecté en admin peut recevoir celles de Tonton Toto. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
 
 1. Générer les clés VAPID :
 
@@ -56,7 +85,32 @@ Pour activer les notifications push (informer l'enfant quand sa mission est vali
    - `VAPID_PRIVATE_KEY` : la clé privée générée
    - `VAPID_SUBJECT` : une URL mailto (ex: `mailto:tonton@example.com`)
 
-3. Les notifications fonctionneront automatiquement sur les navigateurs compatibles (Chrome, Edge, Firefox)
+   Sans ces trois variables, l'app ne propose pas les notifications, et la page admin le signale.
+
+3. Activer les notifications sur chaque appareil :
+
+   - **Enfant** : bouton « 🔔 Préviens-moi… » sur l'écran d'attente, ou juste après avoir envoyé une mission.
+   - **Tonton Toto** : carte « 🔔 Notifications » en haut de la page admin. Elle indique aussi si l'enfant les a activées.
+   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Si un code famille est configuré, il faut le ressaisir dans l'app installée.
+
+Après chaque validation, la page admin indique si l'enfant a bien été prévenu.
+
+## Tests
+
+```bash
+npm run lint      # ESLint
+npm run build     # vérification des types + build de production
+npm test          # tests unitaires (Vitest) : authentification, validation, contrôle d'accès, notifications
+npm run test:e2e  # tests Playwright sur le build de production, avec une API simulée
+```
+
+Les tests de base de données (`netlify/tests/database.test.ts`) font tourner les fonctions sur un vrai PostgreSQL. Ils ne s'exécutent que si `TEST_DATABASE_URL` pointe vers une base de test, dont ils effacent les tables :
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/tonton_test npm test
+```
+
+La CI GitHub Actions lance tout cela sur chaque pull request, avec un service PostgreSQL pour les tests de base de données.
 
 ## Déploiement sur Netlify
 
@@ -68,33 +122,48 @@ Pour activer les notifications push (informer l'enfant quand sa mission est vali
 
 ```
 src/
-├── components/         # Composants réutilisables
+├── components/
+│   ├── Auth/               # Code famille et mot de passe admin (optionnels), session
 │   ├── DifficultyBadge/
-│   ├── FeedbackCard/   # Carte de feedback après review
+│   ├── FeedbackCard/       # Carte de feedback après review
 │   ├── HintsSection/
+│   ├── MediaUpload/        # Envoi de photos et vidéos avec progression
 │   ├── MissionCard/
 │   ├── MissionForm/
+│   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
 │   └── SubmissionDialog/
+├── hooks/
+│   └── useHomeAnimations.ts
 ├── lib/
-│   ├── api.ts           # Client API
-│   └── pushNotifications.ts  # Helpers notifications push
+│   ├── api.ts                # Client API
+│   ├── auth.ts               # Connexion / déconnexion
+│   ├── notificationResult.ts # « Ton neveu a été prévenu » côté admin
+│   ├── pushNotifications.ts  # Abonnement aux notifications sur l'appareil
+│   └── upload.ts             # Envoi des fichiers (morceaux, réduction des photos)
 ├── routes/
 │   ├── Home.tsx        # Page d'accueil (mission en cours + feedback)
 │   ├── Archives.tsx    # Archives des missions
-│   └── Admin.tsx       # Administration (approve/needs_work)
+│   └── Admin.tsx       # Administration (missions, reviews, notifications)
 ├── styles/
-│   └── global.css      # Styles globaux
-└── types.ts            # Types TypeScript
+│   └── global.css
+└── types.ts
 
 netlify/
-└── functions/
-    ├── missions.ts          # API missions
-    ├── submissions.ts       # API soumissions + push notifications
-    ├── push-subscriptions.ts # Gestion des abonnements push
-    └── vapid-public-key.ts  # Clé publique VAPID
+├── functions/
+│   ├── auth.ts               # Connexion, session
+│   ├── images.ts             # Lecture des photos et vidéos (redimensionnement, Range)
+│   ├── missions.ts           # API missions
+│   ├── submissions.ts        # API soumissions + notifications
+│   ├── upload.ts             # Envoi des fichiers dans Netlify Blobs
+│   ├── push-subscriptions.ts # Appareils inscrits aux notifications
+│   └── vapid-public-key.ts   # Clé publique VAPID
+├── lib/                      # Code partagé : auth, validation, médias, notifications
+└── tests/                    # Contrôle d'accès, tests sur PostgreSQL
+
+e2e/                    # Tests Playwright
 
 public/
-└── custom-sw.js        # Service worker pour push notifications
+└── custom-sw.js        # Service worker : notifications push
 
 db/
 └── schema.sql          # Schéma de la base de données
@@ -121,9 +190,20 @@ db/
 | `/.netlify/functions/submissions?reviewed_since=<ISO>` | GET     | Soumissions revues depuis une date                            |
 | `/.netlify/functions/submissions`                      | POST    | Créer une soumission                                          |
 | `/.netlify/functions/submissions`                      | PATCH   | Reviewer une soumission (status: pending/approved/needs_work) |
-| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push                              |
+| `/.netlify/functions/upload`                           | POST    | Envoyer un petit fichier (multipart, champ `file`)            |
+| `/.netlify/functions/upload?step=start`                | POST    | Commencer un envoi par morceaux (`contentType`, `size`)       |
+| `/.netlify/functions/upload?step=chunk`                | PUT     | Envoyer un morceau (`uploadId`, `index`)                      |
+| `/.netlify/functions/upload?step=complete`             | POST    | Terminer l'envoi (`uploadId`), renvoie l'URL                  |
+| `/images/<clé>`                                        | GET     | Lire une image (options `w`, `h`, `q`, `f`, `fit`) ou une vidéo |
+| `/.netlify/functions/push-subscriptions`               | GET     | Nombre d'appareils inscrits, par rôle (admin)                 |
+| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push (`role` : kid ou admin)      |
 | `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |
+| `/.netlify/functions/auth`                             | GET     | Qui est connecté (enfant, admin, personne)                    |
+| `/.netlify/functions/auth`                             | POST    | Se connecter avec le code famille ou le mot de passe admin    |
+| `/.netlify/functions/auth`                             | DELETE  | Se déconnecter                                                |
+
+Quand `FAMILY_CODE` est configuré, les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin). Quand `ADMIN_PASSWORD` est configuré, créer, modifier ou supprimer une mission, valider une soumission et recevoir les notifications de Tonton Toto demandent la connexion admin. Sans ces variables, tout est ouvert.
 
 ## Licence
 

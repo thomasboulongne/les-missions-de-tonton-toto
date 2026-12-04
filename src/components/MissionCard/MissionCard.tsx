@@ -9,27 +9,36 @@ import { useAnimationStore } from "../../stores/animationStore";
 interface MissionCardProps {
   mission: Mission;
   compact?: boolean;
+  /** Start hidden and let the Home page animation reveal it. */
+  animated?: boolean;
 }
 
-export function MissionCard({ mission, compact = false }: MissionCardProps) {
+export function MissionCard({
+  mission,
+  compact = false,
+  animated = false,
+}: MissionCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const register = useAnimationStore((state) => state.register);
   const unregister = useAnimationStore((state) => state.unregister);
 
   useEffect(() => {
-    if (!cardRef.current) return;
+    if (!animated || !cardRef.current) return;
 
     register("missionCard", cardRef.current);
 
     return () => {
       unregister("missionCard");
     };
-  }, [register, unregister]);
+  }, [register, unregister, animated]);
 
   return (
     <Card
       ref={cardRef}
-      className={`${styles.card} ${compact ? styles.compact : ""}`}
+      data-testid="mission-card"
+      className={`${styles.card} ${compact ? styles.compact : ""} ${
+        animated ? styles.hiddenUntilAnimated : ""
+      }`}
     >
       {mission.banner_image_url && (
         <Inset

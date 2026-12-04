@@ -30,7 +30,7 @@ export function Archives() {
         setLoading(true);
         const data = await getAllMissions();
         setMissions(data);
-      } catch (err) {
+      } catch {
         setError('Impossible de charger les missions');
       } finally {
         setLoading(false);

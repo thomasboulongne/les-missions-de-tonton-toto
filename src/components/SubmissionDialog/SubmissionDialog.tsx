@@ -1,15 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Dialog, Button, Flex, Text, TextArea, Box } from '@radix-ui/themes';
 import { createSubmission } from '../../lib/api';
 import { MediaUpload } from '../MediaUpload';
-import {
-  isPushSupported,
-  getNotificationPermission,
-  subscribeToPush,
-  hasPushPermissionBeenAsked,
-  markPushPermissionAsked,
-} from '../../lib/pushNotifications';
+import { enablePush, getPushState } from '../../lib/pushNotifications';
 import styles from './SubmissionDialog.module.css';
+
+const CLOSE_DELAY_MS = 2500;
+
+// "asking": offer notifications after sending; "enabled": just turned on.
+type PushPrompt = 'hidden' | 'asking' | 'enabled';
 
 interface SubmissionDialogProps {
   missionId: number;
@@ -33,58 +32,33 @@ export function SubmissionDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
-  const [showPushPrompt, setShowPushPrompt] = useState(false);
-  const [pushHandled, setPushHandled] = useState(false);
+  const [pushPrompt, setPushPrompt] = useState<PushPrompt>('hidden');
+  const [uploadsInProgress, setUploadsInProgress] = useState(0);
+  const closeTimer = useRef<number | undefined>(undefined);
+  const trackUpload = (uploading: boolean) =>
+    setUploadsInProgress((count) => Math.max(0, count + (uploading ? 1 : -1)));
 
-  // Check if we should show push prompt when submission succeeds
-  useEffect(() => {
-    if (success && !pushHandled) {
-      // Check if we should ask for push notifications
-      if (isPushSupported()) {
-        const permission = getNotificationPermission();
-        const alreadyAsked = hasPushPermissionBeenAsked();
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
-        if (permission === 'default' && !alreadyAsked) {
-          setShowPushPrompt(true);
-          return; // Don't auto-close, wait for push prompt interaction
-        }
-      }
-
-      // No push prompt needed, auto-close after delay
-      const timer = setTimeout(() => {
-        closeAndReset();
-      }, 2000);
-      return () => clearTimeout(timer);
-    }
-  }, [success, pushHandled]);
-
-  const closeAndReset = () => {
-    onOpenChange(false);
-    setSuccess(false);
-    setShowPushPrompt(false);
-    setPushHandled(false);
+  const resetForm = () => {
+    window.clearTimeout(closeTimer.current);
     setWhatHappened('');
     setWhatWasHard('');
     setMediaUrl('');
     setMediaUrl2('');
-    onSuccess?.();
+    setError(null);
+    setSuccess(false);
+    setPushPrompt('hidden');
   };
 
-  const handleEnablePush = async () => {
-    markPushPermissionAsked();
-    setPushHandled(true);
-    setShowPushPrompt(false);
-    await subscribeToPush();
-    // Close after enabling
-    setTimeout(closeAndReset, 1500);
+  const handleOpenChange = (isOpen: boolean) => {
+    if (!isOpen) resetForm();
+    onOpenChange(isOpen);
   };
 
-  const handleDismissPush = () => {
-    markPushPermissionAsked();
-    setPushHandled(true);
-    setShowPushPrompt(false);
-    // Close after dismissing
-    setTimeout(closeAndReset, 1500);
+  const closeSoon = (delay = CLOSE_DELAY_MS) => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => handleOpenChange(false), delay);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -100,30 +74,37 @@ export function SubmissionDialog({
         media_url: mediaUrl || undefined,
         media_url_2: mediaUrl2 || undefined,
       });
-      setSuccess(true);
-    } catch (err) {
+    } catch {
       setError('Oups ! Une erreur est survenue. Réessaie !');
-    } finally {
       setIsSubmitting(false);
+      return;
+    }
+
+    setIsSubmitting(false);
+    setSuccess(true);
+    // The page behind refreshes right away; this dialog stays on its
+    // success screen until it closes.
+    onSuccess?.();
+
+    const pushState = await getPushState('kid').catch(() => 'unsupported');
+    if (pushState === 'off') {
+      setPushPrompt('asking');
+    } else {
+      closeSoon();
     }
   };
 
-  const resetForm = () => {
-    setWhatHappened('');
-    setWhatWasHard('');
-    setMediaUrl('');
-    setMediaUrl2('');
-    setError(null);
-    setSuccess(false);
-    setShowPushPrompt(false);
-    setPushHandled(false);
+  const handleEnablePush = async () => {
+    try {
+      if ((await enablePush('kid')) === 'on') setPushPrompt('enabled');
+    } catch {
+      // The page behind still offers the button.
+    }
+    closeSoon(1500);
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(isOpen) => {
-      if (!isOpen) resetForm();
-      onOpenChange(isOpen);
-    }}>
+    <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Content maxWidth="500px" className={styles.dialog}>
         <Dialog.Title className={styles.title}>
           🎉 Soumettre ma mission
@@ -137,7 +118,7 @@ export function SubmissionDialog({
             <Text size="5">🎊 Bravo !</Text>
             <Text>Ta soumission a été envoyée à Tonton Toto !</Text>
 
-            {showPushPrompt && (
+            {pushPrompt === 'asking' && (
               <Box className={styles.pushPrompt}>
                 <Text size="2" className={styles.pushText}>
                   🔔 Tu veux être prévenu quand Tonton Toto te répond ?
@@ -146,11 +127,20 @@ export function SubmissionDialog({
                   <Button size="2" onClick={handleEnablePush}>
                     Oui !
                   </Button>
-                  <Button size="2" variant="soft" color="gray" onClick={handleDismissPush}>
+                  <Button
+                    size="2"
+                    variant="soft"
+                    color="gray"
+                    onClick={() => handleOpenChange(false)}
+                  >
                     Plus tard
                   </Button>
                 </Flex>
               </Box>
+            )}
+
+            {pushPrompt === 'enabled' && (
+              <Text size="2">🔔 C'est noté, tu seras prévenu !</Text>
             )}
           </Box>
         ) : (
@@ -189,6 +179,7 @@ export function SubmissionDialog({
                 onChange={setMediaUrl}
                 placeholder="Montre ton robot qui fait la mission !"
                 acceptVideo
+                onUploadingChange={trackUpload}
               />
 
               <MediaUpload
@@ -197,6 +188,7 @@ export function SubmissionDialog({
                 onChange={setMediaUrl2}
                 placeholder="Montre ton programme mBlock"
                 acceptVideo={false}
+                onUploadingChange={trackUpload}
               />
 
               {error && (
@@ -213,10 +205,16 @@ export function SubmissionDialog({
                 </Dialog.Close>
                 <Button
                   type="submit"
-                  disabled={!whatHappened.trim() || isSubmitting}
+                  disabled={
+                    !whatHappened.trim() || isSubmitting || uploadsInProgress > 0
+                  }
                   className={styles.submitButton}
                 >
-                  {isSubmitting ? 'Envoi en cours...' : '🚀 Envoyer !'}
+                  {uploadsInProgress > 0
+                    ? '⏳ Attends la fin de l\'envoi...'
+                    : isSubmitting
+                      ? 'Envoi en cours...'
+                      : '🚀 Envoyer !'}
                 </Button>
               </Flex>
             </Flex>

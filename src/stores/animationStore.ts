@@ -43,15 +43,20 @@ const initialElements: AnimationElements = {
 export const useAnimationStore = create<AnimationStore>((set) => ({
   elements: { ...initialElements },
 
+  // Returning the same state object when nothing changed avoids a re-render.
   register: (key, value) =>
-    set((state) => ({
-      elements: { ...state.elements, [key]: value },
-    })),
+    set((state) =>
+      state.elements[key] === value
+        ? state
+        : { elements: { ...state.elements, [key]: value } }
+    ),
 
   unregister: (key) =>
-    set((state) => ({
-      elements: { ...state.elements, [key]: null },
-    })),
+    set((state) =>
+      state.elements[key] === null
+        ? state
+        : { elements: { ...state.elements, [key]: null } }
+    ),
 
   reset: () => set({ elements: { ...initialElements } }),
 }));

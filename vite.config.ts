@@ -42,8 +42,11 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2,otf}"],
-        // Import custom service worker for push notifications
+        // Push notification handlers (public/custom-sw.js)
         importScripts: ["custom-sw.js"],
+        // Photos, videos and API calls are not app pages: without this, the
+        // service worker answers "open in a new tab" links with the app shell.
+        navigateFallbackDenylist: [/^\/images\//, /^\/api\//, /^\/\.netlify\//],
       },
     }),
   ],

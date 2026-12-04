@@ -1,181 +1,276 @@
-const API_BASE = '/.netlify/functions';
+import { jsonBody, request } from "./api";
 
 /**
- * Check if push notifications are supported in this browser
+ * Whose notifications a device gets: "admin" for Thomas's (new
+ * submissions), "kid" for his nephew's (reviews, new missions).
  */
+export type PushRole = "kid" | "admin";
+
+/**
+ * Where this device stands with one person's push notifications:
+ * - "unsupported": the browser cannot receive them
+ * - "ios-install": iPhone or iPad in Safari, which only allows them once the
+ *   app is added to the home screen and opened from there
+ * - "unavailable": the server has no VAPID keys yet
+ * - "denied": notifications are blocked for this site
+ * - "off": they can be turned on
+ * - "on": this device receives them
+ * - "other-role": this device receives the other person's
+ */
+export type PushState =
+  | "unsupported"
+  | "ios-install"
+  | "unavailable"
+  | "denied"
+  | "off"
+  | "on"
+  | "other-role";
+
+/** Fired on `window` after this device turns notifications on or off. */
+export const PUSH_STATE_EVENT = "tonton:push-state";
+
+/** Message the service worker posts to open windows when a push arrives. */
+const PUSH_MESSAGE_TYPE = "tonton:push";
+
+// Set when someone turns notifications off here, so the app doesn't quietly
+// turn them back on the next time it opens.
+const OPTED_OUT_KEY = "pushOptedOut";
+
+// The role this device was last registered with. Nobody has to log in, so
+// the device itself remembers whether it is Thomas's or his nephew's.
+const ROLE_KEY = "pushRole";
+
+function savedRole(): PushRole | null {
+  const role = localStorage.getItem(ROLE_KEY);
+  return role === "admin" || role === "kid" ? role : null;
+}
+
+export function isIOS(): boolean {
+  const ua = navigator.userAgent;
+  // iPadOS presents itself as a Mac; touch support gives it away.
+  return (
+    /iPad|iPhone|iPod/.test(ua) ||
+    (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  );
+}
+
+export function isStandalone(): boolean {
+  return (
+    window.matchMedia?.("(display-mode: standalone)").matches === true ||
+    (navigator as Navigator & { standalone?: boolean }).standalone === true
+  );
+}
+
 export function isPushSupported(): boolean {
-  return 'serviceWorker' in navigator && 'PushManager' in window;
+  return (
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  );
 }
 
-/**
- * Get the current notification permission status
- */
-export function getNotificationPermission(): NotificationPermission | 'unsupported' {
-  if (!isPushSupported()) return 'unsupported';
-  return Notification.permission;
-}
+let publicKey: Promise<string | null> | null = null;
 
-/**
- * Request permission for push notifications
- */
-export async function requestNotificationPermission(): Promise<NotificationPermission> {
-  if (!isPushSupported()) {
-    throw new Error('Push notifications not supported');
-  }
-  return await Notification.requestPermission();
-}
-
-/**
- * Get the VAPID public key from the server
- */
-export async function getVapidPublicKey(): Promise<string> {
-  const res = await fetch(`${API_BASE}/vapid-public-key`);
-  if (!res.ok) {
-    throw new Error('Failed to fetch VAPID public key');
-  }
-  const data = await res.json();
-  return data.publicKey;
-}
-
-/**
- * Convert a base64 string to a Uint8Array (for VAPID key)
- */
-function urlBase64ToUint8Array(base64String: string): Uint8Array<ArrayBuffer> {
-  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
-  const base64 = (base64String + padding)
-    .replace(/-/g, '+')
-    .replace(/_/g, '/');
-
-  const rawData = window.atob(base64);
-  const buffer = new ArrayBuffer(rawData.length);
-  const outputArray = new Uint8Array(buffer);
-
-  for (let i = 0; i < rawData.length; ++i) {
-    outputArray[i] = rawData.charCodeAt(i);
-  }
-  return outputArray;
-}
-
-/**
- * Subscribe to push notifications
- */
-export async function subscribeToPush(): Promise<PushSubscription | null> {
-  if (!isPushSupported()) {
-    console.log('Push notifications not supported');
-    return null;
-  }
-
-  // Request permission if not already granted
-  const permission = await requestNotificationPermission();
-  if (permission !== 'granted') {
-    console.log('Notification permission denied');
-    return null;
-  }
-
-  try {
-    // Get service worker registration
-    const registration = await navigator.serviceWorker.ready;
-
-    // Get VAPID public key
-    const vapidPublicKey = await getVapidPublicKey();
-    const applicationServerKey = urlBase64ToUint8Array(vapidPublicKey);
-
-    // Subscribe to push
-    const subscription = await registration.pushManager.subscribe({
-      userVisibleOnly: true,
-      applicationServerKey,
+/** The server's VAPID public key, or null when push is not set up. */
+function getPublicKey(): Promise<string | null> {
+  publicKey ??= request<{ publicKey: string }>("vapid-public-key", {
+    signalAuthRequired: false,
+  })
+    .then((data) => data.publicKey || null)
+    .catch(() => {
+      publicKey = null; // ask again next time
+      return null;
     });
+  return publicKey;
+}
 
-    // Send subscription to server
-    const res = await fetch(`${API_BASE}/push-subscriptions`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(subscription.toJSON()),
+function decodeKey(base64url: string): Uint8Array<ArrayBuffer> {
+  const base64 = (base64url + "=".repeat((4 - (base64url.length % 4)) % 4))
+    .replace(/-/g, "+")
+    .replace(/_/g, "/");
+  const raw = window.atob(base64);
+  const bytes = new Uint8Array(new ArrayBuffer(raw.length));
+  for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+  return bytes;
+}
+
+function keyMatches(
+  current: ArrayBuffer | null | undefined,
+  expected: Uint8Array,
+): boolean {
+  // A browser that doesn't report the key keeps its subscription: replacing
+  // it on every visit could leave the device with none.
+  if (!current) return true;
+  if (current.byteLength !== expected.byteLength) return false;
+  const bytes = new Uint8Array(current);
+  return bytes.every((byte, i) => byte === expected[i]);
+}
+
+async function currentRegistration() {
+  return (await navigator.serviceWorker.getRegistration()) ?? null;
+}
+
+/** Waits for the service worker, which `ready` alone may never deliver. */
+async function readyRegistration(): Promise<ServiceWorkerRegistration> {
+  const timeout = new Promise<null>((resolve) =>
+    setTimeout(() => resolve(null), 10_000),
+  );
+  const registration = await Promise.race([
+    navigator.serviceWorker.ready,
+    timeout,
+  ]);
+  if (!registration) throw new Error("Service worker not ready");
+  return registration;
+}
+
+/**
+ * Returns a subscription made with the server's current key, replacing one
+ * made with an older key (it could no longer receive anything).
+ */
+async function subscribe(
+  registration: ServiceWorkerRegistration,
+  key: string,
+): Promise<PushSubscription> {
+  const applicationServerKey = decodeKey(key);
+  const existing = await registration.pushManager.getSubscription();
+  if (
+    existing &&
+    keyMatches(existing.options?.applicationServerKey, applicationServerKey)
+  ) {
+    return existing;
+  }
+  await existing?.unsubscribe();
+  return registration.pushManager.subscribe({
+    userVisibleOnly: true,
+    applicationServerKey,
+  });
+}
+
+/**
+ * Registers the device with the server. Without a role, the server keeps
+ * the one it has for this device.
+ */
+async function saveSubscription(
+  subscription: PushSubscription,
+  role: PushRole | null,
+  signalAuthRequired = true,
+) {
+  const saved = await request<{ role?: unknown }>("push-subscriptions", {
+    ...jsonBody("POST", { ...subscription.toJSON(), role: role ?? undefined }),
+    signalAuthRequired,
+  });
+  const next =
+    saved.role === "admin" || saved.role === "kid" ? saved.role : role;
+  if (next) localStorage.setItem(ROLE_KEY, next);
+}
+
+function announce() {
+  window.dispatchEvent(new Event(PUSH_STATE_EVENT));
+}
+
+/** Where this device stands with `role`'s notifications. */
+export async function getPushState(role: PushRole): Promise<PushState> {
+  if (!isPushSupported()) {
+    return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
+  }
+  if (Notification.permission === "denied") return "denied";
+  if (!(await getPublicKey())) return "unavailable";
+  if (Notification.permission !== "granted") return "off";
+  const registration = await currentRegistration();
+  const subscription = await registration?.pushManager.getSubscription();
+  if (!subscription) return "off";
+  // Devices registered before roles existed are the nephew's.
+  return (savedRole() ?? "kid") === role ? "on" : "other-role";
+}
+
+/**
+ * Ask for permission and subscribe this device to `role`'s notifications.
+ * Call it straight from a tap: iPhones and iPads only show the permission
+ * prompt after one.
+ */
+export async function enablePush(role: PushRole): Promise<PushState> {
+  if (!isPushSupported()) return getPushState(role);
+
+  // First thing after the tap, so the browser still counts it as one.
+  const permission = await Notification.requestPermission();
+  if (permission !== "granted") {
+    announce();
+    return permission === "denied" ? "denied" : "off";
+  }
+
+  const key = await getPublicKey();
+  if (!key) return "unavailable";
+
+  const subscription = await subscribe(await readyRegistration(), key);
+  await saveSubscription(subscription, role);
+  localStorage.removeItem(OPTED_OUT_KEY);
+  announce();
+  return "on";
+}
+
+export async function disablePush(role: PushRole): Promise<PushState> {
+  localStorage.setItem(OPTED_OUT_KEY, "true");
+  localStorage.removeItem(ROLE_KEY);
+  const registration = isPushSupported() ? await currentRegistration() : null;
+  const subscription = await registration?.pushManager.getSubscription();
+  if (subscription) {
+    await request(
+      "push-subscriptions",
+      jsonBody("DELETE", { endpoint: subscription.endpoint }),
+    ).catch(() => {
+      // The server forgets it anyway the next time a push bounces.
     });
-
-    if (!res.ok) {
-      throw new Error('Failed to save push subscription');
-    }
-
-    console.log('Push subscription successful');
-    return subscription;
-  } catch (error) {
-    console.error('Error subscribing to push:', error);
-    return null;
+    await subscription.unsubscribe();
   }
+  announce();
+  return getPushState(role);
 }
 
 /**
- * Unsubscribe from push notifications
+ * Re-register this device when the app opens. Push services renew
+ * subscriptions now and then, the VAPID keys may have changed, and the
+ * server must keep knowing whether this device is Thomas's or his nephew's.
  */
-export async function unsubscribeFromPush(): Promise<boolean> {
-  if (!isPushSupported()) return false;
-
+export async function syncPushSubscription(): Promise<void> {
   try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-
-    if (subscription) {
-      // Remove from server
-      await fetch(`${API_BASE}/push-subscriptions`, {
-        method: 'DELETE',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ endpoint: subscription.endpoint }),
-      });
-
-      // Unsubscribe locally
-      await subscription.unsubscribe();
-    }
-
-    return true;
-  } catch (error) {
-    console.error('Error unsubscribing from push:', error);
-    return false;
-  }
-}
-
-/**
- * Check if currently subscribed to push notifications
- */
-export async function isSubscribedToPush(): Promise<boolean> {
-  if (!isPushSupported()) return false;
-
-  try {
-    const registration = await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription();
-    return subscription !== null;
+    if (!isPushSupported() || Notification.permission !== "granted") return;
+    if (localStorage.getItem(OPTED_OUT_KEY) === "true") return;
+    const key = await getPublicKey();
+    const registration = await currentRegistration();
+    if (!key || !registration) return;
+    // A refusal here (say, an expired admin login) must not sign anyone
+    // out: the device just keeps the role the server has for it.
+    await saveSubscription(await subscribe(registration, key), savedRole(), false);
+    announce();
   } catch {
-    return false;
+    // Some browsers only subscribe after a tap: the bell button stays
+    // available for that.
   }
 }
 
-// Local storage keys for tracking seen reviews
-const LAST_SEEN_REVIEW_KEY = 'lastSeenReviewAt';
+/** Calls `callback` whenever a push arrives while the app is open. */
+export function onPushMessage(callback: () => void): () => void {
+  if (!("serviceWorker" in navigator)) return () => {};
+  const listener = (event: MessageEvent) => {
+    if (event.data?.type === PUSH_MESSAGE_TYPE) callback();
+  };
+  navigator.serviceWorker.addEventListener("message", listener);
+  return () => navigator.serviceWorker.removeEventListener("message", listener);
+}
 
-/**
- * Get the timestamp of when reviews were last checked
- */
+/** Removes the dot the service worker puts on the app icon. */
+export function clearAppBadge(): void {
+  navigator.clearAppBadge?.().catch(() => {});
+}
+
+// Reviews the nephew has already seen on this device
+
+const LAST_SEEN_REVIEW_KEY = "lastSeenReviewAt";
+
 export function getLastSeenReviewTime(): string | null {
   return localStorage.getItem(LAST_SEEN_REVIEW_KEY);
 }
 
-/**
- * Update the last seen review timestamp to now
- */
 export function markReviewsAsSeen(): void {
   localStorage.setItem(LAST_SEEN_REVIEW_KEY, new Date().toISOString());
 }
-
-/**
- * Check if push notification permission has been asked before
- */
-const PUSH_PERMISSION_ASKED_KEY = 'pushPermissionAsked';
-
-export function hasPushPermissionBeenAsked(): boolean {
-  return localStorage.getItem(PUSH_PERMISSION_ASKED_KEY) === 'true';
-}
-
-export function markPushPermissionAsked(): void {
-  localStorage.setItem(PUSH_PERMISSION_ASKED_KEY, 'true');
-}
-

@@ -52,6 +52,19 @@ export interface CreateMissionInput {
   hint2?: string;
 }
 
+/** Fields to change on a mission; null removes an optional one. */
+export type UpdateMissionInput = Partial<
+  Omit<
+    CreateMissionInput,
+    'banner_image_url' | 'setup_image_url' | 'hint1' | 'hint2'
+  >
+> & {
+  banner_image_url?: string | null;
+  setup_image_url?: string | null;
+  hint1?: string | null;
+  hint2?: string | null;
+};
+
 export interface CreateSubmissionInput {
   mission_id: number;
   what_happened: string;
@@ -62,5 +75,29 @@ export interface CreateSubmissionInput {
 
 export interface ReviewSubmissionInput {
   status: SubmissionStatus;
+  /** Left out: keep the current message. Empty: remove it. */
   review_notes?: string;
+}
+
+/** What happened to the notification an action sent (see netlify/lib/push.ts). */
+export interface PushResult {
+  status: 'sent' | 'no-devices' | 'failed' | 'off';
+  devices: number;
+}
+
+export interface ReviewedSubmission extends SubmissionWithMission {
+  /** Null when the review didn't change anything for the nephew. */
+  notification: PushResult | null;
+}
+
+export interface CreatedMission extends Mission {
+  /** False when older missions still come first. */
+  is_current: boolean;
+  notification: PushResult | null;
+}
+
+/** Devices that receive notifications, per role. */
+export interface PushDevices {
+  kid: number;
+  admin: number;
 }
