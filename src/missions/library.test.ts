@@ -134,6 +134,10 @@ describe("the ready-made missions", () => {
       expect(mission.skills.length).toBeGreaterThan(0);
       for (const skill of mission.skills) expect(SKILLS[skill]).toBeDefined();
       expect(draftUnknownBlocks(mission)).toEqual([]);
+      // The note is for Thomas, who the admin calls "tu" everywhere.
+      const formal = (mission.tonton_note.match(/\p{L}+ez\b|\bvous\b/giu) ?? [])
+        .filter((word) => !["assez", "chez"].includes(word.toLowerCase()));
+      expect(formal).toEqual([]);
     },
   );
 });
