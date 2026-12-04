@@ -2,8 +2,9 @@
   min-height: var(--screen-height);
 }
 
+/* The header already leaves room under its title. */
 .container {
-  padding: 2rem 1rem;
+  padding: 0.5rem 1rem 2rem;
 }
 
 .subtitle {

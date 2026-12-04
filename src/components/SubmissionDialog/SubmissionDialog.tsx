@@ -219,13 +219,16 @@ export function SubmissionDialog({
                 </Text>
               )}
 
-              <Flex gap="3" mt="4" justify="end">
+              {/* Stays at the bottom of the screen while he fills the form,
+                  so "Envoyer" is always in sight on a phone. */}
+              <Flex gap="3" justify="end" className={styles.actions}>
                 <Dialog.Close>
-                  <Button variant="soft" color="gray" type="button">
+                  <Button size="3" variant="soft" color="gray" type="button">
                     Annuler
                   </Button>
                 </Dialog.Close>
                 <Button
+                  size="3"
                   type="submit"
                   disabled={
                     !whatHappened.trim() || isSubmitting || uploadsInProgress > 0

@@ -1,5 +1,8 @@
+/* The page behind the dialog scrolls, not the dialog itself, so the send
+   button below can stick to the bottom of the screen. */
 .dialog {
   border-radius: 16px;
+  overflow: visible;
 }
 
 .title {
@@ -23,9 +26,22 @@
   resize: vertical;
 }
 
+.actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  margin: 0 calc(-1 * var(--dialog-content-padding));
+  padding: 1.25rem var(--dialog-content-padding)
+    calc(0.75rem + var(--safe-bottom, 0px));
+  background: linear-gradient(
+    to top,
+    var(--color-panel-solid) 75%,
+    transparent
+  );
+}
+
 .submitButton {
-  font-weight: 600;
-  font-size: 1rem;
+  font-weight: 700;
 }
 
 .successMessage {
