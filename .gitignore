@@ -36,3 +36,12 @@ dist-ssr
 # Playwright
 test-results/
 playwright-report/
+
+# App signing keys and push credentials: this repository is public, they go
+# in GitHub and Netlify secrets (docs/applications-mobiles.md).
+*.jks
+*.keystore
+*.p8
+google-services.json
+GoogleService-Info.plist
+*firebase-adminsdk*.json
