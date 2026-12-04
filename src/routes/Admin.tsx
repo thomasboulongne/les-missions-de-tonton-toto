@@ -25,6 +25,7 @@ import { logout } from "../lib/auth";
 import { isVideoUrl } from "../lib/upload";
 import { describePublished, describeReview } from "../lib/notificationResult";
 import { errorText } from "../lib/errors";
+import { loadNativeApp } from "../lib/platform";
 import {
   clearAppBadge,
   onPushMessage,
@@ -167,6 +168,12 @@ export function Admin() {
   useEffect(() => {
     syncPushSubscription();
     clearAppBadge();
+  }, []);
+
+  // In the apps, dark status bar icons over this light page, even when it
+  // reloads after his dark screens had turned them light.
+  useEffect(() => {
+    loadNativeApp()?.then((app) => app.setSystemBarsFor("light"));
   }, []);
 
   // New submissions show up when a notification arrives or when Thomas

@@ -15,9 +15,10 @@
   max-width: 380px;
   padding: 2rem 1.5rem;
   text-align: center;
-  background: var(--accent-2);
-  border: 2px solid var(--accent-6);
+  background: var(--color-panel-solid);
+  border: 1px solid var(--accent-7);
   border-radius: 20px;
+  box-shadow: 0 0 32px -12px var(--accent-9);
 }
 
 .title {

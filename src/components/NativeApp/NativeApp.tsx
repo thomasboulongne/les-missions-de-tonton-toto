@@ -8,6 +8,7 @@ import {
   type AppUser,
 } from "../../lib/appUser";
 import { isNativeApp, loadNativeApp } from "../../lib/platform";
+import { MissionControl } from "../MissionControl";
 import styles from "./NativeApp.module.css";
 
 /**
@@ -53,25 +54,27 @@ function InApp({ children }: { children: ReactNode }) {
 
 function WhoUsesTheApp({ onChoose }: { onChoose: (user: AppUser) => void }) {
   return (
-    <Box className={styles.screen}>
-      <div className={styles.panel} data-testid="who-uses-the-app">
-        <Text size="9" aria-hidden>
-          🤖
-        </Text>
-        <Heading size="6" className={styles.title}>
-          Qui utilise cette app ?
-        </Heading>
-        <Button size="4" onClick={() => onChoose("kid")}>
-          🚀 Je fais les missions
-        </Button>
-        <Button size="4" variant="soft" onClick={() => onChoose("admin")}>
-          🔧 Je suis Tonton Toto
-        </Button>
-        <Text size="2" color="gray">
-          Tu pourras changer plus tard, en bas de la page.
-        </Text>
-      </div>
-    </Box>
+    <MissionControl>
+      <Box className={styles.screen}>
+        <div className={styles.panel} data-testid="who-uses-the-app">
+          <Text size="9" aria-hidden>
+            🤖
+          </Text>
+          <Heading size="6" className={styles.title}>
+            Qui utilise cette app ?
+          </Heading>
+          <Button size="4" onClick={() => onChoose("kid")}>
+            🚀 Je fais les missions
+          </Button>
+          <Button size="4" variant="soft" onClick={() => onChoose("admin")}>
+            🔧 Je suis Tonton Toto
+          </Button>
+          <Text size="2" color="gray">
+            Tu pourras changer plus tard, en bas de la page.
+          </Text>
+        </div>
+      </Box>
+    </MissionControl>
   );
 }
 

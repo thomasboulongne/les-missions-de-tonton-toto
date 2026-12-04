@@ -2,21 +2,24 @@
   margin-top: 2rem;
 }
 
+/* Hints are coaching: purple, on the console. */
 .title {
   margin-bottom: 1rem;
-  color: var(--accent-11);
+  color: var(--mc-purple);
 }
 
 .hintCard {
   margin-bottom: 1rem;
   padding: 1.25rem;
   background: var(--color-panel-solid);
+  border-left: 3px solid var(--mc-purple);
 }
 
 .hintLabel {
   display: block;
   margin-bottom: 0.5rem;
-  color: var(--accent-11);
+  color: var(--mc-purple);
+  font-family: var(--font-display);
 }
 
 /* Same size as the mission text. */

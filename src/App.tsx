@@ -5,6 +5,7 @@ import { Archives } from "./routes/Archives";
 import { Admin } from "./routes/Admin";
 import { RequireAccess, SessionProvider } from "./components/Auth";
 import { NativeApp } from "./components/NativeApp";
+import { MissionControl } from "./components/MissionControl";
 
 export function App() {
   return (
@@ -16,17 +17,21 @@ export function App() {
               <Route
                 path="/"
                 element={
-                  <RequireAccess access="family">
-                    <Home />
-                  </RequireAccess>
+                  <MissionControl>
+                    <RequireAccess access="family">
+                      <Home />
+                    </RequireAccess>
+                  </MissionControl>
                 }
               />
               <Route
                 path="/missions"
                 element={
-                  <RequireAccess access="family">
-                    <Archives />
-                  </RequireAccess>
+                  <MissionControl>
+                    <RequireAccess access="family">
+                      <Archives />
+                    </RequireAccess>
+                  </MissionControl>
                 }
               />
               <Route

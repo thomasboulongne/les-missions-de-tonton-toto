@@ -6,7 +6,9 @@
 import "@radix-ui/themes/styles.css";
 import "@fontsource/andika/latin-400.css";
 import "@fontsource/andika/latin-700.css";
-import "@fontsource/grandstander/latin-700.css";
+import "@fontsource/chakra-petch/latin-600.css";
+import "@fontsource/chakra-petch/latin-700.css";
+import "@fontsource/saira-stencil-one/latin-400.css";
 import "./styles/global.css";
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

@@ -21,20 +21,25 @@
   }
 }
 
-/* Deep enough for white text: at least 5:1 (the old #10b981 and #f59e0b
-   gave 2.5:1 and 2.2:1). --ink colours the button text. */
+/* A transmission from mission control, lit in its tone: green when it
+   worked, coaching purple when it needs another go. Light text on the
+   console panel, 15:1. */
+.card {
+  background: var(--mc-console);
+  border: 1px solid var(--tone);
+  box-shadow:
+    0 0 32px -8px var(--tone-glow),
+    0 0 0 1px rgb(0 0 0 / 0.3);
+}
+
 .approved {
-  --ink: #065f46;
-  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
-  box-shadow: 0 4px 20px rgba(4, 120, 87, 0.3),
-    0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  --tone: var(--mc-green);
+  --tone-glow: rgb(57 229 140 / 0.45);
 }
 
 .needsWork {
-  --ink: #92400e;
-  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
-  box-shadow: 0 4px 20px rgba(180, 83, 9, 0.3),
-    0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  --tone: var(--mc-purple);
+  --tone-glow: rgb(199 125 255 / 0.45);
 }
 
 .iconWrapper {
@@ -43,7 +48,7 @@
   justify-content: center;
   width: 56px;
   height: 56px;
-  background: rgba(255, 255, 255, 0.2);
+  background: color-mix(in srgb, var(--tone) 18%, transparent);
   border-radius: 50%;
   margin: 0 auto 1rem;
   font-size: 1.75rem;
@@ -66,22 +71,29 @@
 }
 
 .title {
-  color: white;
+  color: var(--mc-text);
+  font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 700;
   margin: 0 0 0.25rem;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* "Mission accomplie !" as a rubber stamp, slammed on when the card shows. */
 .stamp {
   display: inline-block;
   margin-bottom: 0.5rem;
-  padding: 0.25rem 0.9rem;
-  border: 3px solid white;
-  border-radius: 10px;
+  padding: 0.2rem 0.9rem 0.1rem;
+  border: 3px solid var(--tone);
+  border-radius: 8px;
+  color: var(--tone);
+  font-family: var(--font-stencil);
+  font-weight: 400;
+  font-size: clamp(1.15rem, 5.6vw, 1.6rem);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  text-shadow: 0 0 12px var(--tone-glow);
+  box-shadow: 0 0 16px -4px var(--tone-glow), inset 0 0 12px -6px var(--tone-glow);
   transform: rotate(-4deg);
   animation: stampIn 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s both;
 }
@@ -98,34 +110,35 @@
 }
 
 .missionTitle {
-  color: rgba(255, 255, 255, 0.92);
+  color: var(--mc-muted);
   font-size: 1rem;
   font-weight: 700;
   margin: 0;
 }
 
 .message {
-  background: rgba(255, 255, 255, 0.15);
+  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(255 255 255 / 0.08);
   border-radius: 12px;
   padding: 1rem 1.25rem;
   margin: 1rem 0;
-  backdrop-filter: blur(10px);
 }
 
 .messageLabel {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: rgba(255, 255, 255, 0.9);
+  color: var(--tone);
+  font-family: var(--font-display);
   font-size: 0.9rem;
   font-weight: 700;
   margin-bottom: 0.5rem;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  letter-spacing: 0.08em;
 }
 
 .messageText {
-  color: white;
+  color: var(--mc-text);
   font-size: 1.2rem;
   line-height: 1.5;
   text-align: center;
@@ -139,15 +152,17 @@
   margin-top: 1.25rem;
 }
 
-/* A plain <button> doesn't inherit the page font: say so. */
+/* A plain <button> doesn't inherit the page font: say so. Navy on the
+   tone: 10.4:1 on green, 6.3:1 on purple. */
 .dismissButton {
   font: inherit;
-  background: white;
+  font-family: var(--font-display);
+  background: var(--tone);
   border: none;
   border-radius: 999px;
   min-height: 48px;
   padding: 0.75rem 1.75rem;
-  color: var(--ink);
+  color: var(--mc-navy);
   font-size: 1.1rem;
   font-weight: 700;
   cursor: pointer;
@@ -177,11 +192,8 @@
   right: -50%;
   width: 100%;
   height: 100%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.1) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, var(--tone-glow) 0%, transparent 70%);
+  opacity: 0.35;
   pointer-events: none;
 }
 
@@ -192,11 +204,8 @@
   left: -30%;
   width: 60%;
   height: 60%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.08) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, var(--tone-glow) 0%, transparent 70%);
+  opacity: 0.25;
   pointer-events: none;
 }
 
@@ -223,7 +232,7 @@
   justify-content: center;
   gap: 0.75rem;
   margin: 1rem 0 0;
-  color: white;
+  color: var(--mc-yellow);
   font-weight: 700;
 }
 
@@ -233,8 +242,10 @@
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 50%;
-  background: white;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  background: #2f2f52;
+  box-shadow:
+    0 0 0 3px var(--mc-yellow),
+    0 0 20px rgb(255 216 77 / 0.5);
   font-size: 2rem;
   line-height: 1;
   animation: stickerPop 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.3s both;

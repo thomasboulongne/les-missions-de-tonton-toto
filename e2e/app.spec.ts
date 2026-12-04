@@ -97,6 +97,45 @@ test("asks who uses the app, and Thomas's app then opens on the admin page", asy
   await expect(page.getByText(mission.title).first()).toBeVisible(VISIBLE);
 });
 
+test("the status bar icons are light over his dark screens, dark over the admin", async ({
+  page,
+}) => {
+  await fakeApp(page, { user: null });
+  await mockApi(page, { session: openSession, current: mission });
+  const lastStyle = async () =>
+    (await appCalls(page))
+      .filter((call) => `${call.plugin}.${call.method}` === "SystemBars.setStyle")
+      .map((call) => call.options?.style)
+      .pop();
+
+  // The first launch's question is on the dark console too.
+  await page.goto("/");
+  await expect(page.getByTestId("who-uses-the-app")).toBeVisible(VISIBLE);
+  await expect.poll(lastStyle).toBe("DARK");
+  await page.getByRole("button", { name: /Je fais les missions/ }).click();
+  await expect(page.getByText(mission.title).first()).toBeVisible(VISIBLE);
+  await expect.poll(lastStyle).toBe("DARK");
+
+  // He hands the tablet to Thomas.
+  await page.getByRole("button", { name: /Changer d'utilisateur/ }).click();
+  await expect(page.getByTestId("who-uses-the-app")).toBeVisible(VISIBLE);
+  await page.getByRole("button", { name: /Je suis Tonton Toto/ }).click();
+  await expect(page.getByRole("heading", { name: /Administration/ })).toBeVisible(
+    VISIBLE,
+  );
+  await expect.poll(lastStyle).toBe("LIGHT");
+
+  // Back to the mission, then the admin page reloaded.
+  await page.getByRole("link", { name: /Retour à la mission en cours/ }).click();
+  await expect(page.getByText(mission.title).first()).toBeVisible(VISIBLE);
+  await expect.poll(lastStyle).toBe("DARK");
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: /Administration/ })).toBeVisible(
+    VISIBLE,
+  );
+  await expect.poll(lastStyle).toBe("LIGHT");
+});
+
 test("the website asks nobody who uses it", async ({ page }) => {
   await mockApi(page, { current: mission });
 

@@ -1,2 +1,0 @@
-export { SvgBanner } from "./SvgBanner";
-
