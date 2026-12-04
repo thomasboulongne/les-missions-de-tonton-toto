@@ -189,10 +189,10 @@ const HARD_TEXT_MAX = 300;
 export async function pastMissions(sql: Sql): Promise<PastMission[]> {
   await ensureSchema(sql);
   const rows = await sql`
-    SELECT m.title, m.difficulty, m.is_draft, s.status, s.what_was_hard
+    SELECT m.title, m.difficulty, m.is_draft, s.status, s.what_was_hard, s.hints_used
     FROM missions m
     LEFT JOIN LATERAL (
-      SELECT status, what_was_hard FROM submissions
+      SELECT status, what_was_hard, hints_used FROM submissions
       WHERE mission_id = m.id
       ORDER BY (status = 'approved') DESC, submitted_at DESC
       LIMIT 1
@@ -209,6 +209,7 @@ export async function pastMissions(sql: Sql): Promise<PastMission[]> {
       typeof row.what_was_hard === "string" && row.what_was_hard.trim()
         ? row.what_was_hard.trim().slice(0, HARD_TEXT_MAX)
         : null;
-    return { title: row.title, difficulty: row.difficulty, status, hard };
+    const hints = typeof row.hints_used === "number" ? row.hints_used : null;
+    return { title: row.title, difficulty: row.difficulty, status, hard, hints };
   });
 }

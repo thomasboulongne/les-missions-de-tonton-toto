@@ -13,6 +13,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Archives** : les missions déjà atteintes avec leurs soumissions (vidéo et capture affichées dans la page) et leurs statuts ; les suivantes restent une surprise
 - **Ordre des missions et brouillons** : Tonton Toto range les prochaines missions avec des flèches (l'enfant les fait dans cet ordre) et peut préparer une mission en brouillon, invisible pour l'enfant jusqu'à ce qu'il la publie
 - **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
+- **Idées de missions** : à la création d'une mission, 26 missions prêtes en 6 chapitres avec la prochaine étape conseillée, ou une mission inventée par l'IA d'après ce que l'enfant a déjà réussi ; l'idée choisie remplit le formulaire, à relire avant de créer la mission (voir [Idées de missions](#idées-de-missions))
 - **Apps Android et iPhone** : le même site dans une app, avec les notifications natives et l'appareil photo (voir [docs/applications-mobiles.md](docs/applications-mobiles.md))
 
 ## Stack technique
@@ -69,6 +70,25 @@ Les fonctions Netlify acceptent au plus ~4,5 Mo par requête et renvoient au plu
 Le bouton « Envoyer ! » reste désactivé tant qu'un envoi est en cours.
 
 Les photos redimensionnées n'existent qu'en quelques largeurs (de 160 à 1920 px, la taille demandée est arrondie au-dessus), et seules les copies que l'app demande elle-même sont gardées en cache : quelques dizaines par photo au plus, quoi qu'on demande à `/images`.
+
+## Idées de missions
+
+L'onglet « Nouvelle mission » de `/admin` propose deux sources d'idées. Elles remplissent le formulaire sans rien enregistrer : Tonton Toto relit, change ce qu'il veut, ajoute une image s'il le souhaite, puis crée la mission (en brouillon ou non).
+
+- **📚 Missions prêtes** (gratuit, sans IA) : 26 missions en 6 chapitres, du premier programme aux capteurs et aux variables (`src/missions/library.ts`), avec pour chacune le matériel et une note pour Tonton Toto. La prochaine étape conseillée est la première mission du parcours qui n'est pas déjà dans l'appli (même titre).
+- **✨ Inventer avec l'IA** : Claude invente la mission suivante d'après les missions déjà données, le souhait de Tonton Toto (thème, difficulté, chapitre) et les mêmes règles que les missions prêtes. Les blocs mBlock qu'elle cite et qui ne sont pas dans la liste des blocs connus sont signalés, à vérifier dans mBlock avant de donner la mission.
+
+Les règles d'écriture, la progression, ce que le robot sait faire, les pièges qui rendent une mission impossible et le nom exact des blocs mBlock en français sont dans `src/missions/` (`guide.ts`, `blocks.ts`). Les tests (`src/missions/library.test.ts`) vérifient que chaque mission prête les respecte.
+
+Ce qui est envoyé à l'IA : le titre, la difficulté et l'état de chaque mission (réussie, à retravailler…), le nombre d'indices ouverts et ce que l'enfant a écrit dans « Qu'est-ce qui a été difficile ? » (300 caractères au plus), et le souhait de Tonton Toto. Ni photo, ni vidéo, ni prénom.
+
+L'IA tourne dans une fonction d'arrière-plan (`mission-ideas-background`) ; une mission arrive en général en moins d'une minute. Le coût de chaque mission et la dépense du mois s'affichent sous le bouton. Variables d'environnement, toutes optionnelles :
+
+- `ANTHROPIC_API_KEY` : une clé de la [Claude Console](https://platform.claude.com), facturée par Anthropic. Sans elle, sur un plan Netlify à crédits, Netlify AI Gateway fournit l'accès tout seul et facture en crédits Netlify (180 crédits par dollar) ; sur les autres plans, l'admin explique que l'IA n'est pas configurée.
+- `MISSION_AI_MONTHLY_BUDGET_USD` : la dépense maximale par mois, en dollars ; `0` coupe l'IA. Par défaut 0,50 $ avec Netlify AI Gateway (90 crédits, soit quelques missions) et 1 $ avec sa propre clé. Les crédits Netlify paient aussi les déploiements de production (15 crédits chacun, 300 crédits par mois sur le plan gratuit), et quand ils sont épuisés, Netlify met en pause tous les sites de l'équipe jusqu'au mois suivant.
+- `MISSION_AI_MODEL` (par défaut `claude-opus-5-5`) et `MISSION_AI_EFFORT` (`low`, `medium` par défaut, `high`, `xhigh`, `max` : plus d'effort, c'est une mission plus réfléchie mais plus chère).
+
+Sans `ADMIN_PASSWORD`, toute personne qui a le lien du site peut utiliser l'IA et dépenser ce budget.
 
 ## Configuration des notifications push
 
@@ -151,7 +171,8 @@ src/
 │   ├── HintsSection/
 │   ├── MediaUpload/        # Envoi de photos et vidéos avec progression
 │   ├── MissionCard/
-│   ├── MissionForm/
+│   ├── MissionForm/        # Créer ou modifier une mission (rempli par une idée choisie)
+│   ├── MissionIdeas/       # Missions prêtes, mission inventée par l'IA, règles d'écriture
 │   ├── NativeApp/          # Dans les apps : « Qui utilise cette app ? », notifications touchées
 │   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
 │   └── SubmissionDialog/
@@ -161,6 +182,7 @@ src/
 │   ├── api.ts                # Client API
 │   ├── appUser.ts            # Qui utilise l'app (enfant ou Tonton Toto)
 │   ├── auth.ts               # Connexion / déconnexion
+│   ├── missionIdeas.ts       # Demander une mission à l'IA et attendre le résultat
 │   ├── nativeApp.ts          # Plugins natifs, chargés seulement dans les apps
 │   ├── notificationResult.ts # « Ton neveu a été prévenu » côté admin
 │   ├── platform.ts           # Site ou app Android / iOS ?
@@ -170,6 +192,7 @@ src/
 │   ├── Home.tsx        # Page d'accueil (mission en cours + feedback)
 │   ├── Archives.tsx    # Archives des missions
 │   └── Admin.tsx       # Administration (missions, reviews, notifications)
+├── missions/           # Missions prêtes, règles d'écriture, blocs mBlock en français
 ├── styles/
 │   └── global.css
 └── types.ts
@@ -179,6 +202,8 @@ netlify/
 │   ├── auth.ts               # Connexion, session
 │   ├── images.ts             # Lecture des photos et vidéos (redimensionnement, Range)
 │   ├── missions.ts           # API missions
+│   ├── mission-ideas.ts      # IA : disponibilité, budget, lancement et suivi d'une mission
+│   ├── mission-ideas-background.ts # IA : la mission inventée par Claude (arrière-plan)
 │   ├── submissions.ts        # API soumissions + notifications
 │   ├── upload.ts             # Envoi des fichiers dans Netlify Blobs
 │   ├── push-config.ts        # Services de notification configurés
@@ -221,6 +246,10 @@ docs/                   # Guide des apps mobiles
 | `/.netlify/functions/missions`                         | PATCH   | Modifier ou publier une mission (`is_draft: false`)           |
 | `/.netlify/functions/missions`                         | PUT     | Changer l'ordre (`order` : tous les ids, dans l'ordre)        |
 | `/.netlify/functions/missions`                         | DELETE  | Supprimer une mission                                         |
+| `/.netlify/functions/mission-ideas`                    | GET     | L'IA est-elle disponible, et la dépense du mois (admin)       |
+| `/.netlify/functions/mission-ideas`                    | POST    | Demander une mission à l'IA (`difficulty`, `chapter`, `wish`, `avoid`), renvoie un `job` (admin) |
+| `/.netlify/functions/mission-ideas-background`         | POST    | Faire tourner la demande (`job`) en arrière-plan (admin)      |
+| `/.netlify/functions/mission-ideas?job=<id>`           | GET     | Où en est la demande, et la mission une fois prête (admin)    |
 | `/.netlify/functions/submissions`                      | GET     | Liste des soumissions                                         |
 | `/.netlify/functions/submissions?reviewed_since=<ISO>` | GET     | Soumissions revues depuis une date                            |
 | `/.netlify/functions/submissions`                      | POST    | Créer une soumission (`hints_used` : indices ouverts, 0 à 2)  |

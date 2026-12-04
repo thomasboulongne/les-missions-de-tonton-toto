@@ -11,7 +11,9 @@
  * - MISSION_AI_MODEL: the Claude model (default claude-opus-5-5).
  * - MISSION_AI_EFFORT: low, medium, high, xhigh or max (default medium).
  * - MISSION_AI_MONTHLY_BUDGET_USD: spending cap per calendar month, in US
- *   dollars (default 1, about 180 Netlify credits). 0 turns the AI off.
+ *   dollars. 0 turns the AI off. Default: 0.5 through Netlify's gateway
+ *   (90 credits: the credits also pay for the deploys, and running out of
+ *   them pauses every site of the team), 1 with Thomas's own key.
  */
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
@@ -38,7 +40,7 @@ import type { Difficulty } from "../../src/types";
 
 export const DEFAULT_MODEL = "claude-opus-5-5";
 const DEFAULT_EFFORT = "medium";
-const DEFAULT_MONTHLY_BUDGET_USD = 1;
+const DEFAULT_MONTHLY_BUDGET_USD = { netlify: 0.5, ownKey: 1 };
 const MAX_TOKENS = 8000;
 
 /** What Netlify charges per US dollar of AI usage through its gateway. */
@@ -62,7 +64,9 @@ export function aiSettings(env = process.env): AiSettings {
     monthlyBudgetUsd:
       Number.isFinite(budget) && budget >= 0
         ? budget
-        : DEFAULT_MONTHLY_BUDGET_USD,
+        : aiAccess(env)?.viaNetlify
+          ? DEFAULT_MONTHLY_BUDGET_USD.netlify
+          : DEFAULT_MONTHLY_BUDGET_USD.ownKey,
   };
 }
 
@@ -158,6 +162,8 @@ export interface PastMission {
   status: PastMissionStatus;
   /** What the nephew said was hard, in his last submission. */
   hard?: string | null;
+  /** How many of the mission's 2 hints he had opened then (null: unknown). */
+  hints?: number | null;
 }
 
 // ---------------------------------------------------------------------------
@@ -319,6 +325,12 @@ function describePastMissions(missions: PastMission[]): string {
       let line = `${index + 1}. "${mission.title}" (${
         DIFFICULTY_NAMES[mission.difficulty]
       }) : ${STATUS_NAMES[mission.status]}.`;
+      if (typeof mission.hints === "number") {
+        line +=
+          mission.hints === 0
+            ? " Sans ouvrir d'indice."
+            : ` Il avait ouvert ${mission.hints} indice${mission.hints > 1 ? "s" : ""} sur 2.`;
+      }
       const hard = mission.hard?.trim();
       if (hard) line += `\n   Ce qui a été difficile pour lui : "${hard}"`;
       return line;
@@ -361,7 +373,7 @@ ${describePastMissions(missions)}
 ${lines.join("\n")}
 - Current month: ${MONTHS[now.getMonth()]} (a seasonal theme is welcome, never required).
 
-Invent his next mission: a new one that builds on what he has succeeded, consolidates what he found hard, and follows Thomas's wishes.`;
+Invent his next mission: a new one that builds on what he has succeeded, consolidates what he found hard (a mission to redo, both hints opened, what he wrote), and follows Thomas's wishes.`;
 }
 
 // ---------------------------------------------------------------------------

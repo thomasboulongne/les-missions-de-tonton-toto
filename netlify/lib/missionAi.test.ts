@@ -59,6 +59,20 @@ describe("settings", () => {
     });
   });
 
+  it("spends less by default when Netlify credits pay", () => {
+    expect(
+      aiSettings({ NETLIFY_AI_GATEWAY_KEY: "k", NETLIFY_AI_GATEWAY_URL: "https://g" }),
+    ).toMatchObject({ monthlyBudgetUsd: 0.5 });
+    // Thomas's own budget still wins.
+    expect(
+      aiSettings({
+        NETLIFY_AI_GATEWAY_KEY: "k",
+        NETLIFY_AI_GATEWAY_URL: "https://g",
+        MISSION_AI_MONTHLY_BUDGET_USD: "2",
+      }),
+    ).toMatchObject({ monthlyBudgetUsd: 2 });
+  });
+
   it("reads the overrides, ignoring bad values", () => {
     expect(
       aiSettings({
@@ -143,25 +157,32 @@ describe("prompts", () => {
         avoid: ["Le T-Rex danseur"],
       },
       [
-        { title: "Le robot se réveille", difficulty: "easy", status: "done" },
+        { title: "Le robot se réveille", difficulty: "easy", status: "done", hints: 0 },
         {
           title: "La Carte au Trésor",
           difficulty: "tricky",
           status: "needs-work",
           hard: "Le robot ne s'arrête pas devant le mur",
+          hints: 2,
         },
-        { title: "Le feu tricolore", difficulty: "easy", status: "draft" },
+        { title: "Le feu tricolore", difficulty: "easy", status: "draft", hints: null },
+        { title: "Le radar", difficulty: "easy", status: "submitted", hints: 1 },
       ],
       new Date("2026-12-04T12:00:00Z"),
     );
-    expect(prompt).toContain('1. "Le robot se réveille" (facile) : réussie.');
     expect(prompt).toContain(
-      '2. "La Carte au Trésor" (costaud) : à retravailler : Tonton lui a demandé de réessayer.',
+      '1. "Le robot se réveille" (facile) : réussie. Sans ouvrir d\'indice.',
+    );
+    expect(prompt).toContain(
+      '2. "La Carte au Trésor" (costaud) : à retravailler : Tonton lui a demandé de réessayer. Il avait ouvert 2 indices sur 2.',
     );
     expect(prompt).toContain(
       'Ce qui a été difficile pour lui : "Le robot ne s\'arrête pas devant le mur"',
     );
-    expect(prompt).toContain('3. "Le feu tricolore" (facile) : brouillon, pas encore donnée.');
+    expect(prompt).toContain('3. "Le feu tricolore" (facile) : brouillon, pas encore donnée.\n');
+    expect(prompt).toContain(
+      '4. "Le radar" (facile) : envoyée, pas encore relue par Tonton. Il avait ouvert 1 indice sur 2.',
+    );
     expect(prompt).toContain("- Difficulty: facile.");
     expect(prompt).toContain("- Chapter: 3. Les boucles [boucles].");
     expect(prompt).toContain('- Thomas\'s wishes: "il adore les dinosaures".');

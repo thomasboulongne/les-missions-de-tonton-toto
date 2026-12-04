@@ -467,7 +467,14 @@ export function Admin() {
             >
               <MissionIdeas missions={missions} onUse={setIdea} />
             </Suspense>
-            <MissionForm prefill={idea} onSuccess={() => fetchData(true)} />
+            <MissionForm
+              prefill={idea}
+              onSuccess={() => {
+                // Created: coming back to this tab starts from an empty form.
+                setIdea(null);
+                fetchData(true);
+              }}
+            />
           </Tabs.Content>
 
           <Tabs.Content value="missions">

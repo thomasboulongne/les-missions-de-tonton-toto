@@ -925,38 +925,58 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
         order: [done, retry, sent, draft, waiting],
       });
 
-      // His tries, oldest first: [mission, status, what was hard].
-      const tries: [number, string, string | null][] = [
-        [done, "approved", null],
+      // His tries, oldest first: [mission, status, what was hard, hints opened].
+      const tries: [number, string, string | null, number | null][] = [
+        [done, "approved", null, 0],
         // An approval counts even when a later try needed work.
-        [done, "needs_work", "Rien"],
-        [retry, "needs_work", "Trop dur au début"],
+        [done, "needs_work", "Rien", 2],
+        [retry, "needs_work", "Trop dur au début", 1],
         // Otherwise his latest try counts, with what he found hard.
-        [retry, "needs_work", `  Le robot tourne trop loin. ${"x".repeat(400)}`],
-        [sent, "needs_work", "Les virages"],
-        [sent, "pending", "   "],
+        [retry, "needs_work", `  Le robot tourne trop loin. ${"x".repeat(400)}`, 2],
+        [sent, "needs_work", "Les virages", 2],
+        // Sent from an app that didn't count the hints yet.
+        [sent, "pending", "   ", null],
       ];
-      for (const [index, [missionId, status, hard]] of tries.entries()) {
+      for (const [index, [missionId, status, hard, hints]] of tries.entries()) {
         await query(
-          `INSERT INTO submissions (mission_id, what_happened, what_was_hard, status, submitted_at)
-           VALUES ($1, 'Ça marche', $2, $3, NOW() - make_interval(hours => $4))`,
-          [missionId, hard, status, tries.length - index],
+          `INSERT INTO submissions (mission_id, what_happened, what_was_hard, status, hints_used, submitted_at)
+           VALUES ($1, 'Ça marche', $2, $3, $4, NOW() - make_interval(hours => $5))`,
+          [missionId, hard, status, hints, tries.length - index],
         );
       }
 
       const past = await pastMissions(db());
 
       expect(past).toEqual([
-        { title: "Le robot se réveille", difficulty: "easy", status: "done", hard: null },
+        {
+          title: "Le robot se réveille",
+          difficulty: "easy",
+          status: "done",
+          hard: null,
+          hints: 0,
+        },
         {
           title: "L'aller-retour",
           difficulty: "tricky",
           status: "needs-work",
           hard: `Le robot tourne trop loin. ${"x".repeat(273)}`,
+          hints: 2,
         },
-        { title: "Le carré du jardin", difficulty: "easy", status: "submitted", hard: null },
-        { title: "Le radar", difficulty: "expert", status: "draft", hard: null },
-        { title: "Le feu tricolore", difficulty: "easy", status: "not-started", hard: null },
+        {
+          title: "Le carré du jardin",
+          difficulty: "easy",
+          status: "submitted",
+          hard: null,
+          hints: null,
+        },
+        { title: "Le radar", difficulty: "expert", status: "draft", hard: null, hints: null },
+        {
+          title: "Le feu tricolore",
+          difficulty: "easy",
+          status: "not-started",
+          hard: null,
+          hints: null,
+        },
       ]);
       expect(past[1].hard).toHaveLength(300);
     });

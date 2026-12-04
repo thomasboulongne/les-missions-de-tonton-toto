@@ -201,6 +201,7 @@ describe("a generation job", () => {
         is_draft: false,
         status: "needs_work",
         what_was_hard: "Il fonce dans le mur",
+        hints_used: 2,
       },
       { title: "Le feu tricolore", difficulty: "easy", is_draft: true, status: null },
     );
@@ -225,6 +226,7 @@ describe("a generation job", () => {
     const prompt = parse.mock.calls[0][0].messages[0].content as string;
     expect(prompt).toContain('1. "Le robot se réveille" (facile) : réussie.');
     expect(prompt).toContain("à retravailler");
+    expect(prompt).toContain("Il avait ouvert 2 indices sur 2.");
     expect(prompt).toContain('"Il fonce dans le mur"');
     expect(prompt).toContain('"Le feu tricolore" (facile) : brouillon');
     expect(prompt).toContain('"des crêpes"');
