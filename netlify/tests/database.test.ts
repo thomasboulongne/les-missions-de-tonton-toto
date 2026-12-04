@@ -27,6 +27,8 @@ import missions from "../functions/missions";
 import submissions from "../functions/submissions";
 import pushSubscriptions from "../functions/push-subscriptions";
 import pushConfig from "../functions/push-config";
+import { db } from "../lib/db";
+import { pastMissions } from "../lib/missionJobs";
 
 const { sendNotification, apnsSend, fcmSend } = vi.hoisted(() => ({
   sendNotification: vi.fn(),
@@ -847,6 +849,57 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
         expect(refused.status).toBe(status);
       }
       expect(await missionList("missions", "kid")).toEqual(["C", "A", "B", "D"]);
+    });
+
+    it("tells the mission generator where the nephew is, in his order", async () => {
+      const done = (await postMission({ title: "Le robot se réveille" })).id;
+      const retry = (
+        await postMission({ title: "L'aller-retour", difficulty: "tricky" })
+      ).id;
+      const sent = (await postMission({ title: "Le carré du jardin" })).id;
+      const waiting = (await postMission({ title: "Le feu tricolore" })).id;
+      const draft = (
+        await postMission({ title: "Le radar", difficulty: "expert", is_draft: true })
+      ).id;
+      // Thomas moved the draft before the mission waiting for the nephew.
+      await call(missions, "missions", "PUT", "admin", {
+        order: [done, retry, sent, draft, waiting],
+      });
+
+      // His tries, oldest first: [mission, status, what was hard].
+      const tries: [number, string, string | null][] = [
+        [done, "approved", null],
+        // An approval counts even when a later try needed work.
+        [done, "needs_work", "Rien"],
+        [retry, "needs_work", "Trop dur au début"],
+        // Otherwise his latest try counts, with what he found hard.
+        [retry, "needs_work", `  Le robot tourne trop loin. ${"x".repeat(400)}`],
+        [sent, "needs_work", "Les virages"],
+        [sent, "pending", "   "],
+      ];
+      for (const [index, [missionId, status, hard]] of tries.entries()) {
+        await query(
+          `INSERT INTO submissions (mission_id, what_happened, what_was_hard, status, submitted_at)
+           VALUES ($1, 'Ça marche', $2, $3, NOW() - make_interval(hours => $4))`,
+          [missionId, hard, status, tries.length - index],
+        );
+      }
+
+      const past = await pastMissions(db());
+
+      expect(past).toEqual([
+        { title: "Le robot se réveille", difficulty: "easy", status: "done", hard: null },
+        {
+          title: "L'aller-retour",
+          difficulty: "tricky",
+          status: "needs-work",
+          hard: `Le robot tourne trop loin. ${"x".repeat(273)}`,
+        },
+        { title: "Le carré du jardin", difficulty: "easy", status: "submitted", hard: null },
+        { title: "Le radar", difficulty: "expert", status: "draft", hard: null },
+        { title: "Le feu tricolore", difficulty: "easy", status: "not-started", hard: null },
+      ]);
+      expect(past[1].hard).toHaveLength(300);
     });
 
     describe("the Android and iOS apps", () => {
