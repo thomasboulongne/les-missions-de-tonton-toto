@@ -317,3 +317,32 @@ test("the mission form shows what his nephew will see, as it is typed", async ({
   }
 });
 
+test("without a picture, the mission form gives the recipe for one", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await mockApi(page, { session: adminSession });
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: /Nouvelle mission/ }).click();
+
+  const recipe = page.getByTestId("banner-recipe");
+  const copy = recipe.getByRole("button", { name: /Copier la recette/ });
+  // It needs the mission first.
+  await expect(copy).toBeDisabled();
+
+  await page.getByLabel("Titre *").fill("Le Robot Peintre");
+  await page.getByLabel(/Histoire/).fill("Le robot veut décorer le salon.");
+  await page.getByLabel("Objectif *").fill("Dessine un carré");
+  await copy.click();
+  await expect(recipe.getByRole("button", { name: /Recette copiée/ })).toBeVisible();
+
+  // A string: the e2e tests are typed without the browser's types.
+  const copied = await page.evaluate<string>("navigator.clipboard.readText()");
+  expect(copied).toContain("« Le Robot Peintre »");
+  expect(copied).toContain("Le robot veut décorer le salon.");
+  expect(copied).toContain("Makeblock mBot2");
+  // The same words as the recipe he can read.
+  await recipe.getByText("Voir la recette").click();
+  await expect(recipe.locator("pre")).toHaveText(copied);
+});

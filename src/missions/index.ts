@@ -7,6 +7,7 @@ import { unknownBlocks } from "./blocks";
 import { MISSION_LIBRARY, type MissionIdea } from "./library";
 import type { MissionDraft } from "./types";
 
+export * from "./banner";
 export * from "./blocks";
 export * from "./guide";
 export * from "./library";
