@@ -57,7 +57,7 @@ test("after an approval, celebrates and shows the next mission", async ({
   await page.goto("/");
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
-  await expect(feedback).toContainText("Mission validée");
+  await expect(feedback).toContainText("Mission accomplie");
   // The sticker of the mission he just succeeded (mission 1).
   await expect(feedback).toContainText("🦖Nouvel autocollant pour ta collection !");
   await expect(page.getByText("Mission en cours")).toHaveCSS(

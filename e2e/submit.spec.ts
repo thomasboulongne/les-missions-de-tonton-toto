@@ -75,7 +75,7 @@ test("a robot video uploads in chunks and is sent with the mission", async ({
   expect(chunkIndexes.sort()).toEqual([0, 1, 2]);
 
   await ready.click();
-  await expect(page.getByText("Ta soumission a été envoyée")).toBeVisible();
+  await expect(page.getByText("Ta mission est partie chez Tonton Toto")).toBeVisible();
   expect(submitted).toMatchObject({
     mission_id: mission.id,
     what_happened: "Le robot a dansé !",

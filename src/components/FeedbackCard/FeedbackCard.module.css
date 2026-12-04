@@ -73,6 +73,30 @@
   text-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+/* "Mission accomplie !" as a rubber stamp, slammed on when the card shows. */
+.stamp {
+  display: inline-block;
+  margin-bottom: 0.5rem;
+  padding: 0.25rem 0.9rem;
+  border: 3px solid white;
+  border-radius: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  transform: rotate(-4deg);
+  animation: stampIn 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) 0.2s both;
+}
+
+@keyframes stampIn {
+  from {
+    transform: rotate(-4deg) scale(2.2);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(-4deg) scale(1);
+    opacity: 1;
+  }
+}
+
 .missionTitle {
   color: rgba(255, 255, 255, 0.92);
   font-size: 1rem;

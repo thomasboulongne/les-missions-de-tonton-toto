@@ -110,7 +110,7 @@ export function SubmissionDialog({
     <Dialog.Root open={open} onOpenChange={handleOpenChange}>
       <Dialog.Content maxWidth="500px" className={styles.dialog}>
         <Dialog.Title className={styles.title}>
-          🎉 Soumettre ma mission
+          {success ? '🚀 Mission envoyée !' : '📮 Envoie ta mission à Tonton'}
         </Dialog.Title>
         <Dialog.Description className={styles.description}>
           Mission : <strong>{missionTitle}</strong>
@@ -118,8 +118,13 @@ export function SubmissionDialog({
 
         {success ? (
           <Box className={styles.successMessage}>
-            <Text size="5">🎊 Bravo !</Text>
-            <Text>Ta soumission a été envoyée à Tonton Toto !</Text>
+            <span className={styles.rocket} aria-hidden="true">
+              🚀
+            </span>
+            <Text size="5" weight="bold">
+              Ta mission est partie chez Tonton Toto !
+            </Text>
+            <Text color="gray">Il va la regarder et te répondre ici.</Text>
 
             {pushPrompt === 'asking' && (
               <Box className={styles.pushPrompt}>
@@ -150,10 +155,17 @@ export function SubmissionDialog({
           <form onSubmit={handleSubmit}>
             <Flex direction="column" gap="4">
               <Box>
-                <Text as="label" size="2" weight="bold" className={styles.label}>
+                <Text
+                  as="label"
+                  htmlFor="what-happened"
+                  size="2"
+                  weight="bold"
+                  className={styles.label}
+                >
                   Qu'est-ce qui s'est passé ? *
                 </Text>
                 <TextArea
+                  id="what-happened"
                   placeholder="Raconte comment s'est passée ta mission..."
                   value={whatHappened}
                   onChange={(e) => setWhatHappened(e.target.value)}
@@ -164,10 +176,17 @@ export function SubmissionDialog({
               </Box>
 
               <Box>
-                <Text as="label" size="2" weight="bold" className={styles.label}>
+                <Text
+                  as="label"
+                  htmlFor="what-was-hard"
+                  size="2"
+                  weight="bold"
+                  className={styles.label}
+                >
                   Qu'est-ce qui était difficile ?
                 </Text>
                 <TextArea
+                  id="what-was-hard"
                   placeholder="Y a-t-il eu des trucs compliqués ?"
                   value={whatWasHard}
                   onChange={(e) => setWhatWasHard(e.target.value)}

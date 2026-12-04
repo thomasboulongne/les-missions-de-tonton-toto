@@ -108,8 +108,8 @@ export function MediaUpload({
     acceptVideo ? [...IMAGE_TYPES, ...VIDEO_TYPES] : IMAGE_TYPES
   ).join(",");
   const formatHint = acceptVideo
-    ? "Photo ou vidéo (200 Mo max). Une vidéo courte suffit !"
-    : "JPEG, PNG, GIF ou WebP";
+    ? "Une vidéo courte suffit !"
+    : "Une photo de l'écran suffit !";
 
   return (
     <Box>
