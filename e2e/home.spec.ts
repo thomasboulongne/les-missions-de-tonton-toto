@@ -57,7 +57,7 @@ test("after an approval, celebrates and shows the next mission", async ({
   await page.goto("/");
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
-  await expect(feedback).toContainText("Mission validée");
+  await expect(feedback).toContainText("Mission accomplie");
   // The sticker of the mission he just succeeded (mission 1).
   await expect(feedback).toContainText("🦖Nouvel autocollant pour ta collection !");
   await expect(page.getByText("Mission en cours")).toHaveCSS(
@@ -65,6 +65,8 @@ test("after an approval, celebrates and shows the next mission", async ({
     "1",
     VISIBLE,
   );
+  // Confetti flies over the page, and the button still takes the tap.
+  await expect(page.getByTestId("confetti")).toBeAttached();
   await feedback.getByRole("button").click();
   await expect(feedback).toBeHidden();
   await expect(page.getByText("Mission en cours")).toBeVisible();
@@ -115,6 +117,7 @@ test("needs work: advice stays visible after dismissing the message", async ({
   await page.goto("/");
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(feedback).toContainText("Presque ! Un petit réglage et c'est bon");
   await expect(page.getByText("Mission à améliorer")).toHaveCSS(
     "opacity",
     "1",
@@ -140,6 +143,67 @@ test("pending review shows the waiting screen", async ({ page }) => {
   );
 });
 
+// A mission long enough to scroll on any screen.
+const longMission = {
+  ...mission,
+  story: "Le mBot2 adore la musique et veut gagner le concours de danse. ".repeat(8),
+  constraints: [
+    "Au moins 3 mouvements",
+    "Le robot reste sur la table",
+    "La musique commence avec la danse",
+  ],
+  success_criteria: [
+    "Le robot danse 10 secondes",
+    "Il fait au moins 3 mouvements",
+    "Il s'arrête à la fin de la musique",
+  ],
+};
+
+test("the main button stays on screen while he reads", async ({ page }) => {
+  await mockApi(page, { current: longMission });
+  await page.goto("/");
+  await expect(page.getByTestId("mission-card")).toHaveCSS("opacity", "1", VISIBLE);
+  // The page is longer than the screen...
+  await expect(page.getByText("Il s'arrête à la fin de la musique")).not.toBeInViewport();
+  // ...and the button is on it anyway, revealed with the mission.
+  await expect(page.getByTestId("action-bar")).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(
+    page.getByRole("button", { name: /J'ai terminé ma mission/ }),
+  ).toBeInViewport();
+});
+
+test("he ticks what works while testing, and the ticks stay", async ({
+  page,
+}) => {
+  await mockApi(page, { current: longMission });
+  await page.goto("/");
+  await expect(page.getByTestId("mission-card")).toHaveCSS("opacity", "1", VISIBLE);
+  const checklist = page.getByRole("region", { name: /C'est réussi si/ });
+  const first = checklist.getByRole("checkbox", { name: "Le robot danse 10 secondes" });
+
+  await checklist.getByText("Le robot danse 10 secondes").click();
+  await expect(first).toBeChecked();
+  await expect(checklist).toContainText("1 sur 3");
+
+  await page.reload();
+  await expect(first).toBeChecked(VISIBLE);
+
+  await checklist.getByText("Il fait au moins 3 mouvements").click();
+  await checklist.getByText("Il s'arrête à la fin de la musique").click();
+  await expect(checklist).toContainText("Tout marche !");
+});
+
+test("the entrance plays once a day, then the mission shows at once", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission });
+  await page.goto("/");
+  await expect(page.getByTestId("mission-card")).toHaveCSS("opacity", "1", VISIBLE);
+  await page.reload();
+  await expect(page.getByText("Mission en cours")).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(page.getByTestId("mission-card")).toHaveCSS("opacity", "1", VISIBLE);
+});
+
 test("a load error offers a retry", async ({ page }) => {
   let calls = 0;
   await mockApi(page, {});
@@ -150,6 +214,7 @@ test("a load error offers a retry", async ({ page }) => {
       : route.fulfill({ json: mission });
   });
   await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("Vérifie le Wi-Fi");
   await page.getByRole("button", { name: /Réessayer/ }).click();
   await expect(page.getByText("Mission en cours")).toHaveCSS(
     "opacity",

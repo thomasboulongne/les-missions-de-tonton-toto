@@ -2,6 +2,7 @@ import { useRef, useEffect } from "react";
 import { Box, Card, Heading, Inset, Text } from "@radix-ui/themes";
 import { DifficultyBadge } from "../DifficultyBadge";
 import { OptimizedImage } from "../OptimizedImage";
+import { SuccessChecklist } from "../SuccessChecklist";
 import type { Mission } from "../../types";
 import styles from "./MissionCard.module.css";
 import { useAnimationStore } from "../../stores/animationStore";
@@ -11,12 +12,15 @@ interface MissionCardProps {
   compact?: boolean;
   /** Start hidden and let the Home page animation reveal it. */
   animated?: boolean;
+  /** Success criteria he can tick while testing (the current mission). */
+  checklist?: boolean;
 }
 
 export function MissionCard({
   mission,
   compact = false,
   animated = false,
+  checklist = false,
 }: MissionCardProps) {
   const cardRef = useRef<HTMLDivElement>(null);
   const register = useAnimationStore((state) => state.register);
@@ -71,11 +75,21 @@ export function MissionCard({
 
         {!compact && (
           <>
+            {/* What to do, in a box of its own: the one thing to remember. */}
+            <Box className={styles.goal}>
+              <Heading as="h2" size="4" className={styles.goalTitle}>
+                🎯 Ta mission
+              </Heading>
+              <Text as="p" size="4" className={styles.goalText}>
+                {mission.objective}
+              </Text>
+            </Box>
+
             {mission.setup_image_url && (
               <Box className={styles.setupImageContainer}>
                 <OptimizedImage
                   src={mission.setup_image_url}
-                  alt="Configuration de la mission"
+                  alt="Comment installer la mission"
                   className={styles.setupImage}
                   sizes="(max-width: 768px) 100vw, 800px"
                   widths={[320, 640, 800, 1024]}
@@ -83,40 +97,41 @@ export function MissionCard({
               </Box>
             )}
 
-            <Box className={styles.section}>
-              <Heading size="4" className={styles.sectionTitle}>
-                🎯 Objectif
-              </Heading>
-              <Text as="p" size="4">
-                {mission.objective}
-              </Text>
-            </Box>
+            {mission.constraints.length > 0 && (
+              <Box className={styles.section}>
+                <Heading as="h2" size="4" className={styles.sectionTitle}>
+                  📋 Les règles
+                </Heading>
+                <ul className={styles.list}>
+                  {mission.constraints.map((constraint, index) => (
+                    <li key={index}>
+                      <Text size="4">{constraint}</Text>
+                    </li>
+                  ))}
+                </ul>
+              </Box>
+            )}
 
-            <Box className={styles.section}>
-              <Heading size="4" className={styles.sectionTitle}>
-                📋 Contraintes
-              </Heading>
-              <ul className={styles.list}>
-                {mission.constraints.map((constraint, index) => (
-                  <li key={index}>
-                    <Text size="4">{constraint}</Text>
-                  </li>
-                ))}
-              </ul>
-            </Box>
-
-            <Box className={styles.section}>
-              <Heading size="4" className={styles.sectionTitle}>
-                ✅ Critères de réussite
-              </Heading>
-              <ul className={styles.list}>
-                {mission.success_criteria.map((criterion, index) => (
-                  <li key={index}>
-                    <Text size="4">{criterion}</Text>
-                  </li>
-                ))}
-              </ul>
-            </Box>
+            {checklist ? (
+              <SuccessChecklist
+                key={`${mission.id}:${mission.success_criteria.join("|")}`}
+                missionId={mission.id}
+                criteria={mission.success_criteria}
+              />
+            ) : (
+              <Box className={styles.section}>
+                <Heading as="h2" size="4" className={styles.sectionTitle}>
+                  ✅ C'est réussi si…
+                </Heading>
+                <ul className={styles.list}>
+                  {mission.success_criteria.map((criterion, index) => (
+                    <li key={index}>
+                      <Text size="4">{criterion}</Text>
+                    </li>
+                  ))}
+                </ul>
+              </Box>
+            )}
           </>
         )}
       </Box>
