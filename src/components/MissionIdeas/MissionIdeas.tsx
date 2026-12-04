@@ -466,7 +466,7 @@ function Unavailable({ status }: { status: MissionAiStatus }) {
       "L'IA est désactivée sur ce site (MISSION_AI_MONTHLY_BUDGET_USD vaut 0 dans Netlify).";
   } else {
     text =
-      "L'IA n'est pas disponible sur ce site. Ajoute une clé ANTHROPIC_API_KEY dans les variables d'environnement Netlify (ou utilise un plan Netlify à crédits, qui la fournit tout seul), puis redéploie.";
+      "L'IA n'est pas encore branchée sur ce site. Deux façons de l'allumer : une clé ANTHROPIC_API_KEY dans les variables d'environnement Netlify (facturée par Anthropic), ou, si ton équipe Netlify est sur un plan à crédits, « AI enablement » dans les réglages de l'équipe (facturé en crédits Netlify). Puis redéploie le site.";
   }
   return (
     <Callout.Root color="gray">

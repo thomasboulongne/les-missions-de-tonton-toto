@@ -191,6 +191,6 @@ test("the AI explains why it can't be used", async ({ page }) => {
 
   const ideas = await openNewMission(page);
   await ideas.getByRole("radio", { name: /Inventer avec l'IA/ }).click();
-  await expect(ideas.getByText(/Ajoute une clé ANTHROPIC_API_KEY/)).toBeVisible(VISIBLE);
+  await expect(ideas.getByText(/une clé ANTHROPIC_API_KEY/)).toBeVisible(VISIBLE);
   await expect(ideas.getByRole("button", { name: /Inventer une mission/ })).toBeHidden();
 });
