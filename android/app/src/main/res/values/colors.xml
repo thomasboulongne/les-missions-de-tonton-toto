@@ -1,8 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- The app's cyan and orange, instead of Capacitor's default indigo. -->
-    <color name="colorPrimary">#00BCD4</color>
-    <color name="colorPrimaryDark">#0097A7</color>
-    <color name="colorAccent">#FF9800</color>
-    <color name="notification_color">#00BCD4</color>
+    <!-- The console's navy and cyan (src/styles/global.css), instead of
+         Capacitor's default indigo. -->
+    <color name="colorPrimary">#1A1A2E</color>
+    <color name="colorPrimaryDark">#0F0F1D</color>
+    <color name="colorAccent">#00E5FF</color>
+    <!-- Tints the notification icon: the mascot's blue, about 4:1 on both
+         light and dark notification shades. -->
+    <color name="notification_color">#2B7FDE</color>
 </resources>

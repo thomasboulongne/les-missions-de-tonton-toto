@@ -46,7 +46,7 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2,otf}"],
+        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         // Push notification handlers (public/custom-sw.js)
         importScripts: ["custom-sw.js"],
         // A new version takes over as soon as it is installed, so the app

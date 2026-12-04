@@ -55,10 +55,9 @@
 }
 
 /* The mission takes off to Tonton. */
-.rocket {
-  font-size: 4rem;
-  line-height: 1;
-  margin-bottom: 0.5rem;
+/* The agent drives in, then broadcasts the mission to the QG. */
+.liftOff {
+  margin-bottom: 0.25rem;
   animation: liftOff 1.2s cubic-bezier(0.34, 1.56, 0.64, 1) both;
 }
 
@@ -96,5 +95,11 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .liftOff {
+    animation: none;
   }
 }

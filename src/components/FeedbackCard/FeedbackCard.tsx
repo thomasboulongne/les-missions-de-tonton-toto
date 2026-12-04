@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Confetti } from '../Confetti';
+import { Mascot } from '../Mascot';
 import { stickerFor } from '../../lib/stickers';
 import type { SubmissionWithMission } from '../../types';
 import styles from './FeedbackCard.module.css';
@@ -52,7 +53,7 @@ export function FeedbackCard({ submission, onDismiss }: FeedbackCardProps) {
       {celebrate && createPortal(<Confetti />, document.body)}
 
       <div className={styles.iconWrapper}>
-        {isApproved ? '🎉' : '💡'}
+        <Mascot pose={isApproved ? 'celebrating' : 'coaching'} size={120} />
       </div>
 
       <div className={styles.header}>

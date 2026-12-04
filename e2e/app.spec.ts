@@ -75,6 +75,9 @@ test("asks who uses the app, and Thomas's app then opens on the admin page", asy
 
   await page.goto("/");
   await expect(page.getByTestId("who-uses-the-app")).toBeVisible(VISIBLE);
+  await expect(
+    page.getByTestId("who-uses-the-app").locator('[data-pose="hello"]'),
+  ).toBeVisible();
   // The robot of the splash screen gives way to the question.
   await expect.poll(() => calledMethods(page)).toContain("SplashScreen.hide");
 

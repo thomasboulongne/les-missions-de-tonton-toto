@@ -96,6 +96,8 @@ test("after an approval, celebrates and shows the next mission", async ({
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
   await expect(feedback).toContainText("Mission accomplie");
+  // The mBot2 agent jumps for joy.
+  await expect(feedback.locator('[data-pose="celebrating"]')).toBeVisible();
   // The sticker of the mission he just succeeded (mission 1).
   await expect(feedback).toContainText("🦖Nouvel autocollant pour ta collection !");
   await expect(page.getByText("Mission en cours")).toHaveCSS(
@@ -132,6 +134,10 @@ test("after the last approval, celebrates and shows the all-done screen", async 
     "1",
     VISIBLE,
   );
+  // Its work done, the agent sleeps and recharges.
+  await expect(
+    page.getByTestId("all-complete").locator('[data-pose="resting"]'),
+  ).toBeVisible();
   await expect(page.getByRole("region", { name: "Ta progression" })).toContainText(
     "🏆 Les 2 missions réussies !",
   );
@@ -156,6 +162,8 @@ test("needs work: advice stays visible after dismissing the message", async ({
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
   await expect(feedback).toContainText("Presque ! Un petit réglage et c'est bon");
+  // A wink and a light bulb, not a red cross.
+  await expect(feedback.locator('[data-pose="coaching"]')).toBeVisible();
   await expect(page.getByText("Mission à améliorer")).toHaveCSS(
     "opacity",
     "1",
@@ -179,6 +187,10 @@ test("pending review shows the waiting screen", async ({ page }) => {
     "1",
     VISIBLE,
   );
+  // The agent listens for Tonton's answer.
+  await expect(
+    page.getByTestId("pending-review").locator('[data-pose="waiting"]'),
+  ).toBeVisible();
 });
 
 // A mission long enough to scroll on any screen.
@@ -299,6 +311,7 @@ test("a load error offers a retry", async ({ page }) => {
   });
   await page.goto("/");
   await expect(page.getByRole("alert")).toContainText("Vérifie le Wi-Fi");
+  await expect(page.getByRole("alert").locator('[data-pose="noSignal"]')).toBeVisible();
   await page.getByRole("button", { name: /Réessayer/ }).click();
   await expect(page.getByText("Mission en cours")).toHaveCSS(
     "opacity",

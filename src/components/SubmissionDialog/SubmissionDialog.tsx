@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog, Button, Flex, Text, TextArea, Box } from '@radix-ui/themes';
 import { createSubmission, getRevealedHints } from '../../lib/api';
 import { MediaUpload } from '../MediaUpload';
+import { Mascot } from '../Mascot';
 import { enablePush, getPushState } from '../../lib/pushNotifications';
 import styles from './SubmissionDialog.module.css';
 
@@ -118,8 +119,8 @@ export function SubmissionDialog({
 
         {success ? (
           <Box className={styles.successMessage}>
-            <span className={styles.rocket} aria-hidden="true">
-              🚀
+            <span className={styles.liftOff}>
+              <Mascot pose="sending" size={128} />
             </span>
             <Text size="5" weight="bold">
               Ta mission est partie chez Tonton Toto !

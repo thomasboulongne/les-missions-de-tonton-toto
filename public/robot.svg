@@ -1,33 +1,55 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="4 4 152 152">
+  <!-- The mascot, the nephew's mBot2 as a field agent, saying hello: the
+       same drawing as src/components/Mascot. native/make-icon-sources.mjs
+       turns it into the app icons and splash screens. -->
   <defs>
-    <linearGradient id="bodyGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" style="stop-color:#00bcd4"/>
-      <stop offset="100%" style="stop-color:#0097a7"/>
+    <linearGradient id="mbot2-body" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#4c9dff"/>
+      <stop offset="1" stop-color="#1d63c9"/>
     </linearGradient>
   </defs>
-  <!-- Body -->
-  <rect x="25" y="35" width="50" height="45" rx="8" fill="url(#bodyGrad)"/>
-  <!-- Head -->
-  <rect x="30" y="15" width="40" height="25" rx="6" fill="url(#bodyGrad)"/>
-  <!-- Antenna -->
-  <line x1="50" y1="15" x2="50" y2="5" stroke="#ff9800" stroke-width="3" stroke-linecap="round"/>
-  <circle cx="50" cy="5" r="4" fill="#ff9800"/>
-  <!-- Eyes -->
-  <circle cx="40" cy="27" r="5" fill="white"/>
-  <circle cx="60" cy="27" r="5" fill="white"/>
-  <circle cx="41" cy="28" r="2" fill="#333"/>
-  <circle cx="61" cy="28" r="2" fill="#333"/>
-  <!-- Mouth -->
-  <rect x="40" y="33" width="20" height="3" rx="1.5" fill="#333"/>
-  <!-- Arms -->
-  <rect x="15" y="40" width="10" height="25" rx="4" fill="url(#bodyGrad)"/>
-  <rect x="75" y="40" width="10" height="25" rx="4" fill="url(#bodyGrad)"/>
-  <!-- Wheels -->
-  <circle cx="35" cy="85" r="8" fill="#333"/>
-  <circle cx="65" cy="85" r="8" fill="#333"/>
-  <circle cx="35" cy="85" r="4" fill="#666"/>
-  <circle cx="65" cy="85" r="4" fill="#666"/>
-  <!-- Chest detail -->
-  <rect x="40" y="45" width="20" height="15" rx="2" fill="#ff9800"/>
-  <rect x="43" y="48" width="14" height="9" rx="1" fill="#333"/>
+  <!-- The radio antenna -->
+  <path d="M100 40L112 17" fill="none" stroke="#8b93ad" stroke-width="2.6" stroke-linecap="round"/>
+  <circle cx="112" cy="17" r="4.5" fill="#ffd84d"/>
+  <!-- The CyberPi, a heart on its screen, its LEDs -->
+  <rect x="50" y="38" width="60" height="46" rx="9" fill="#2b2f4d" stroke="#474e7a" stroke-width="1.5"/>
+  <rect x="58" y="44" width="44" height="28" rx="5" fill="#060913" stroke="#00e5ff" stroke-opacity="0.35"/>
+  <path d="M80 66.5C70 59.5 70.5 50 76.5 50.5C78.8 50.7 80 53 80 53C80 53 81.2 50.7 83.5 50.5C89.5 50 90 59.5 80 66.5Z" fill="#ff4d6d"/>
+  <circle cx="66" cy="78" r="1.8" fill="#00e5ff"/>
+  <circle cx="73" cy="78" r="1.8" fill="#39e58c"/>
+  <circle cx="80" cy="78" r="1.8" fill="#ffd84d"/>
+  <circle cx="87" cy="78" r="1.8" fill="#ff4d6d"/>
+  <circle cx="94" cy="78" r="1.8" fill="#c77dff"/>
+  <!-- The wheels -->
+  <g transform="translate(30 123)">
+    <circle r="21" fill="#202440" stroke="#5a6390" stroke-width="2.5"/>
+    <circle r="12.5" fill="#4b5482"/>
+    <path d="M0-11.5V11.5M-10-5.75L10 5.75M-10 5.75L10-5.75" stroke="#8b93ad" stroke-width="2.4"/>
+    <circle r="4.5" fill="#00e5ff"/>
+  </g>
+  <g transform="translate(130 123)">
+    <circle r="21" fill="#202440" stroke="#5a6390" stroke-width="2.5"/>
+    <circle r="12.5" fill="#4b5482"/>
+    <path d="M0-11.5V11.5M-10-5.75L10 5.75M-10 5.75L10-5.75" stroke="#8b93ad" stroke-width="2.4"/>
+    <circle r="4.5" fill="#00e5ff"/>
+  </g>
+  <!-- The chassis -->
+  <rect x="24" y="80" width="112" height="52" rx="16" fill="url(#mbot2-body)" stroke="#0e3b80" stroke-width="1.5"/>
+  <rect x="36" y="83" width="88" height="3" rx="1.5" fill="#fff" opacity="0.35"/>
+  <!-- The ultrasonic sensor: its face and eyes -->
+  <rect x="38" y="89" width="84" height="36" rx="18" fill="#0f1222" stroke="#2c3152" stroke-width="1.5"/>
+  <circle cx="61" cy="107" r="14" fill="#c9d3e6"/>
+  <circle cx="61" cy="107" r="11" fill="#0b0f1f"/>
+  <circle cx="61" cy="107" r="5.5" fill="#00e5ff"/>
+  <circle cx="63" cy="105" r="1.7" fill="#fff"/>
+  <circle cx="99" cy="107" r="14" fill="#c9d3e6"/>
+  <circle cx="99" cy="107" r="11" fill="#0b0f1f"/>
+  <circle cx="99" cy="107" r="5.5" fill="#00e5ff"/>
+  <circle cx="101" cy="105" r="1.7" fill="#fff"/>
+  <!-- The line follower -->
+  <rect x="66" y="127" width="28" height="6" rx="3" fill="#0f1222"/>
+  <circle cx="71" cy="130" r="1.2" fill="#00e5ff"/>
+  <circle cx="77" cy="130" r="1.2" fill="#39e58c"/>
+  <circle cx="83" cy="130" r="1.2" fill="#ffd84d"/>
+  <circle cx="89" cy="130" r="1.2" fill="#ff4d6d"/>
 </svg>
