@@ -108,6 +108,6 @@ Toucher une notification ouvre la bonne page. Si les notifications sont coupées
 
 ## Pas encore fait
 
-- **Publication sur l'App Store et le Play Store** : il faudrait des fiches (captures, politique de confidentialité) et la validation d'Apple, qui refuse parfois les apps qui affichent surtout un site. Pour la famille, TestFlight ou l'installation directe suffisent.
+- **Publication sur l'App Store et le Play Store** : il faudrait des fiches (captures, politique de confidentialité) et la validation d'Apple, qui refuse parfois les apps qui affichent surtout un site. La police « Oups » du titre TONTON est réservée à un usage personnel d'après sa licence : à remplacer, ou à licencier, avant une publication. Pour la famille, TestFlight ou l'installation directe suffisent.
 - **Envoi automatique sur TestFlight depuis GitHub** : possible plus tard (clé API App Store Connect et certificats en secrets), si tu n'as pas de Mac sous la main.
 - **« Ouvrir en grand »** une photo dans l'admin : sur iPhone elle s'ouvre dans Safari, sur Android dans l'app (bouton retour pour revenir).
