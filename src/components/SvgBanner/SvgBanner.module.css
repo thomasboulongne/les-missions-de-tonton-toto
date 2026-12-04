@@ -1,7 +1,7 @@
 .bannerWrapper {
   position: relative;
   width: 100%;
-  height: 30vw;
+  height: var(--banner-height, 30vw);
 }
 
 .banner {

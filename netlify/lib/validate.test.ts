@@ -3,6 +3,7 @@ import { BadRequestError } from "./http";
 import {
   idList,
   oneOf,
+  optionalCount,
   optionalMediaUrl,
   optionalString,
   requireBoolean,
@@ -91,5 +92,15 @@ describe("validate", () => {
       expect(() => idList(bad, "order")).toThrow(BadRequestError);
     }
     expect(() => idList([1, 2, 3], "order", 2)).toThrow(BadRequestError);
+  });
+
+  it("takes small counts, or nothing", () => {
+    expect(optionalCount(0, "f", 2)).toBe(0);
+    expect(optionalCount(2, "f", 2)).toBe(2);
+    expect(optionalCount(undefined, "f", 2)).toBeNull();
+    expect(optionalCount(null, "f", 2)).toBeNull();
+    for (const bad of [3, -1, 1.5, "1", true]) {
+      expect(() => optionalCount(bad, "f", 2)).toThrow(BadRequestError);
+    }
   });
 });

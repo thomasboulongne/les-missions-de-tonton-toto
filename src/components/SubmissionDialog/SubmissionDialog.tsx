@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Dialog, Button, Flex, Text, TextArea, Box } from '@radix-ui/themes';
-import { createSubmission } from '../../lib/api';
+import { createSubmission, getRevealedHints } from '../../lib/api';
 import { MediaUpload } from '../MediaUpload';
 import { enablePush, getPushState } from '../../lib/pushNotifications';
 import styles from './SubmissionDialog.module.css';
@@ -66,6 +66,8 @@ export function SubmissionDialog({
     setError(null);
     setIsSubmitting(true);
 
+    // Tonton Toto sees how many hints were opened on this device.
+    const hints = getRevealedHints(missionId);
     try {
       await createSubmission({
         mission_id: missionId,
@@ -73,6 +75,7 @@ export function SubmissionDialog({
         what_was_hard: whatWasHard || undefined,
         media_url: mediaUrl || undefined,
         media_url_2: mediaUrl2 || undefined,
+        hints_used: Number(hints.hint1) + Number(hints.hint2),
       });
     } catch {
       setError('Oups ! Une erreur est survenue. Réessaie !');

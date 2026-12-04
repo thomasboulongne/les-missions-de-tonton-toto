@@ -1,7 +1,7 @@
 import { db } from "../lib/db";
 import { authorize } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
-import { currentMission } from "../lib/missions";
+import { currentMission, missionProgress } from "../lib/missions";
 import { ensureSchema } from "../lib/schema";
 import { newMissionMessage, notify, type PushResult } from "../lib/push";
 import {
@@ -100,6 +100,10 @@ export default async (req: Request) =>
 
       if (url.searchParams.get("current") === "true") {
         return json(await currentMission(sql));
+      }
+
+      if (url.searchParams.get("progress") === "true") {
+        return json(await missionProgress(sql));
       }
 
       // In Thomas's order.

@@ -1,3 +1,4 @@
+import { stickerFor } from '../../lib/stickers';
 import type { SubmissionWithMission } from '../../types';
 import styles from './FeedbackCard.module.css';
 
@@ -43,6 +44,15 @@ export function FeedbackCard({ submission, onDismiss }: FeedbackCardProps) {
               : 'Jette un œil à ta mission, tu y es presque !'
             }
           </p>
+        </div>
+      )}
+
+      {isApproved && (
+        <div className={styles.sticker}>
+          <span className={styles.stickerEmoji} aria-hidden="true">
+            {stickerFor(submission.mission_id)}
+          </span>
+          <span>Nouvel autocollant pour ta collection&nbsp;!</span>
         </div>
       )}
 

@@ -28,6 +28,28 @@ test("shows the current mission", async ({ page }) => {
   );
 });
 
+test("shows how far he is, with a sticker per mission done", async ({
+  page,
+}) => {
+  await mockApi(page, {
+    current: mission,
+    progress: [
+      { id: 1, state: "done", title: "Finie" },
+      { id: mission.id, state: "current", title: mission.title },
+      { id: 3, state: "upcoming", title: null },
+    ],
+  });
+  await page.goto("/");
+
+  const strip = page.getByRole("region", { name: "Ta progression" });
+  await expect(strip).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(strip).toContainText("Mission 2 sur 3");
+  await expect(strip.getByRole("listitem")).toHaveText(["🦖", "🎯", "🔒"]);
+  await expect(strip.getByRole("listitem", { name: "Réussie : Finie" })).toBeVisible();
+  await expect(strip.getByRole("listitem", { name: "À débloquer" })).toBeVisible();
+  await expect(strip).toContainText("1 autocollant gagné");
+});
+
 test("after an approval, celebrates and shows the next mission", async ({
   page,
 }) => {
@@ -36,6 +58,8 @@ test("after an approval, celebrates and shows the next mission", async ({
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
   await expect(feedback).toContainText("Mission validée");
+  // The sticker of the mission he just succeeded (mission 1).
+  await expect(feedback).toContainText("🦖Nouvel autocollant pour ta collection !");
   await expect(page.getByText("Mission en cours")).toHaveCSS(
     "opacity",
     "1",
@@ -49,7 +73,14 @@ test("after an approval, celebrates and shows the next mission", async ({
 test("after the last approval, celebrates and shows the all-done screen", async ({
   page,
 }) => {
-  await mockApi(page, { current: null, unread: [review()] });
+  await mockApi(page, {
+    current: null,
+    unread: [review()],
+    progress: [
+      { id: 1, state: "done", title: "Mission 1" },
+      { id: 2, state: "done", title: "Mission 2" },
+    ],
+  });
   await page.goto("/");
   await expect(page.getByTestId("feedback-card")).toHaveCSS(
     "opacity",
@@ -60,6 +91,9 @@ test("after the last approval, celebrates and shows the all-done screen", async 
     "opacity",
     "1",
     VISIBLE,
+  );
+  await expect(page.getByRole("region", { name: "Ta progression" })).toContainText(
+    "🏆 Les 2 missions réussies !",
   );
 });
 
@@ -125,8 +159,53 @@ test("a load error offers a retry", async ({ page }) => {
 });
 
 test("archives show the expanded mission card", async ({ page }) => {
-  await mockApi(page, { all: [{ ...mission, submissions: [] }] });
+  await mockApi(page, {
+    all: [{ ...mission, is_current: true, submissions: [] }],
+  });
   await page.goto("/missions");
   await page.getByText("Voir plus").click();
   await expect(page.getByTestId("mission-card")).toHaveCSS("opacity", "1");
+});
+
+test("archives show the stickers and keep the next missions a surprise", async ({
+  page,
+}) => {
+  const approved = review({
+    mission_id: 1,
+    status: "approved",
+    media_url: "/images/uploads/robot.mp4",
+    media_url_2: "/images/uploads/programme.png",
+  });
+  await mockApi(page, {
+    all: [
+      { ...mission, id: 1, title: "Finie", is_current: false, submissions: [approved] },
+      { ...mission, id: 2, title: "En cours", is_current: true, submissions: [] },
+      { ...mission, id: 3, title: "Secrète", is_current: false, submissions: [] },
+      { ...mission, id: 4, title: "Encore plus secrète", is_current: false, submissions: [] },
+    ],
+  });
+  // A 1×1 PNG for the screenshot of his program.
+  await page.route("**/images/uploads/programme.png**", (route) =>
+    route.fulfill({
+      contentType: "image/png",
+      body: Buffer.from(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+        "base64",
+      ),
+    }),
+  );
+  await page.goto("/missions");
+
+  await expect(page.getByText("1 mission réussie sur 4")).toBeVisible(VISIBLE);
+  const collection = page.getByRole("region", { name: /Ma collection/ });
+  await expect(collection.getByRole("listitem")).toHaveText(["🦖"]);
+  // Latest first, without the missions still to come.
+  await expect(page.getByRole("heading", { level: 1 }).filter({ hasText: /Finie|En cours|Secrète/ })).toHaveText(["En cours", "Finie"]);
+  await expect(page.getByText(/Secrète/)).toHaveCount(0);
+  await expect(page.getByText("🔒 Encore 2 missions à débloquer", { exact: false })).toBeVisible();
+
+  // Both things he sent show in the page.
+  await page.getByText("Voir plus").last().click();
+  await expect(page.locator('video[src="/images/uploads/robot.mp4"]')).toBeVisible();
+  await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toBeVisible();
 });

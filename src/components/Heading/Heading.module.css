@@ -1,7 +1,8 @@
 .heading {
   text-align: center;
   color: var(--accent-11);
-  font-size: 6vw;
+  font-size: clamp(1.6rem, 4.5vw, 4rem);
+  line-height: 1.15;
   display: flex;
   flex-direction: column;
 }
@@ -23,10 +24,4 @@
 .headingBottomLineChar {
   display: inline-block;
   opacity: 0;
-}
-
-@media (max-width: 640px) {
-  .heading {
-    font-size: 1.6rem;
-  }
 }

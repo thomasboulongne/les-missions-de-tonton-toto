@@ -127,14 +127,35 @@
   margin-bottom: 0.5rem;
 }
 
+/* Badges and buttons wrap instead of pushing "Supprimer" off the screen. */
+.missionCard :global(.rt-Flex) {
+  flex-wrap: wrap;
+}
+
 @media (max-width: 640px) {
   .container {
     padding: 1rem;
   }
 
+  /* The three tabs share the width, and a long label wraps inside its tab
+     instead of the third tab being cut off. */
   .tabTrigger {
+    flex: 1;
     font-size: 0.9rem;
-    padding: 0.5rem 0.75rem;
+    padding: 0.5rem 0.25rem;
+    white-space: normal;
+    text-align: center;
+  }
+
+  .tabTrigger :global(.rt-TabsTriggerInner),
+  .tabTrigger :global(.rt-TabsTriggerInnerHidden) {
+    white-space: normal;
+  }
+
+  /* Mission details above, actions below. */
+  .missionCard > :global(.rt-Flex) {
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 

@@ -21,15 +21,19 @@
   }
 }
 
+/* Deep enough for white text: at least 5:1 (the old #10b981 and #f59e0b
+   gave 2.5:1 and 2.2:1). --ink colours the button text. */
 .approved {
-  background: linear-gradient(135deg, #10b981 0%, #059669 100%);
-  box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3),
+  --ink: #065f46;
+  background: linear-gradient(135deg, #047857 0%, #065f46 100%);
+  box-shadow: 0 4px 20px rgba(4, 120, 87, 0.3),
     0 0 0 1px rgba(255, 255, 255, 0.1) inset;
 }
 
 .needsWork {
-  background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
-  box-shadow: 0 4px 20px rgba(245, 158, 11, 0.3),
+  --ink: #92400e;
+  background: linear-gradient(135deg, #b45309 0%, #92400e 100%);
+  box-shadow: 0 4px 20px rgba(180, 83, 9, 0.3),
     0 0 0 1px rgba(255, 255, 255, 0.1) inset;
 }
 
@@ -70,9 +74,10 @@
 }
 
 .missionTitle {
-  color: rgba(255, 255, 255, 0.9);
-  font-size: 0.95rem;
-  font-weight: 500;
+  color: rgba(255, 255, 255, 0.92);
+  font-size: 1rem;
+  font-weight: 700;
+  margin: 0;
 }
 
 .message {
@@ -87,9 +92,9 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: rgba(255, 255, 255, 0.8);
-  font-size: 0.85rem;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  font-weight: 700;
   margin-bottom: 0.5rem;
   text-transform: uppercase;
   letter-spacing: 0.5px;
@@ -97,10 +102,10 @@
 
 .messageText {
   color: white;
-  font-size: 1.05rem;
-  line-height: 1.6;
-  font-style: italic;
+  font-size: 1.2rem;
+  line-height: 1.5;
   text-align: center;
+  margin: 0;
 }
 
 .actions {
@@ -110,24 +115,30 @@
   margin-top: 1.25rem;
 }
 
+/* A plain <button> doesn't inherit the page font: say so. */
 .dismissButton {
-  background: rgba(255, 255, 255, 0.25);
+  font: inherit;
+  background: white;
   border: none;
-  border-radius: 8px;
-  padding: 0.75rem 1.5rem;
-  color: white;
-  font-size: 1rem;
-  font-weight: 600;
+  border-radius: 999px;
+  min-height: 48px;
+  padding: 0.75rem 1.75rem;
+  color: var(--ink);
+  font-size: 1.1rem;
+  font-weight: 700;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
 }
 
-.dismissButton:hover {
-  background: rgba(255, 255, 255, 0.35);
-  transform: translateY(-2px);
+@media (hover: hover) {
+  .dismissButton:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
 }
 
 .dismissButton:active {
@@ -179,5 +190,43 @@
   }
   100% {
     transform: scale(1) rotate(0deg);
+  }
+}
+
+.sticker {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin: 1rem 0 0;
+  color: white;
+  font-weight: 700;
+}
+
+.stickerEmoji {
+  display: inline-grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  font-size: 2rem;
+  line-height: 1;
+  animation: stickerPop 0.7s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.3s both;
+}
+
+@keyframes stickerPop {
+  0% {
+    transform: scale(0) rotate(-30deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stickerEmoji {
+    animation: none;
   }
 }

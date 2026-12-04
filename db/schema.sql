@@ -33,7 +33,9 @@ CREATE TABLE IF NOT EXISTS submissions (
   reviewed BOOLEAN DEFAULT FALSE,
   review_notes TEXT,
   status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'needs_work')),
-  reviewed_at TIMESTAMP WITH TIME ZONE
+  reviewed_at TIMESTAMP WITH TIME ZONE,
+  -- How many of the mission's hints the nephew opened (null: not known).
+  hints_used SMALLINT CHECK (hints_used BETWEEN 0 AND 2)
 );
 
 -- push_subscriptions: one row per device that turned notifications on.
@@ -80,6 +82,10 @@ CREATE TABLE IF NOT EXISTS native_push_tokens (
 -- missions in the order they were created.
 -- ALTER TABLE missions ADD COLUMN IF NOT EXISTS position INTEGER;
 -- ALTER TABLE missions ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Migration: submissions remember how many hints were opened (also added
+-- by netlify/lib/schema.ts).
+-- ALTER TABLE submissions ADD COLUMN IF NOT EXISTS hints_used SMALLINT CHECK (hints_used BETWEEN 0 AND 2);
 
 -- Index for faster lookups
 CREATE INDEX IF NOT EXISTS idx_submissions_mission_id ON submissions(mission_id);
