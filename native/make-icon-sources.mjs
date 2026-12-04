@@ -109,7 +109,7 @@ const roundRect = (x, y, w, h, r) =>
 const circle = (cx, cy, r) =>
   `M${n(cx - r)},${cy}a${r},${r} 0 1 0 ${n(2 * r)},0a${r},${r} 0 1 0 -${n(2 * r)},0z`;
 const OUTLINE = {
-  antenna: "M14.6,6.4L16.3,3.5",
+  antenna: "M15.2,5.4L16.3,3.5",
   tip: circle(16.6, 2.9, 1.7),
   cyberpi: roundRect(7.5, 5.2, 9, 6.6, 1.4) + roundRect(8.9, 6.5, 6.2, 3.8, 0.7),
   chassis:
