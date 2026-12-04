@@ -1,17 +1,8 @@
 /* Les missions de Tonton Toto - Global Styles */
 
-/* Andika (body) and Grandstander (headings) are self-hosted: see the
-   @fontsource imports in main.tsx. The service worker precaches them, so the
-   installed app keeps its fonts offline. */
-
-/* The TONTON wordmark. Its licence says "personal use only". */
-@font-face {
-  font-family: "Oups";
-  src: url("/fonts/Oups.otf") format("opentype");
-  font-weight: normal;
-  font-style: normal;
-  font-display: swap;
-}
+/* The fonts are self-hosted (see the @fontsource imports in main.tsx), and
+   the service worker precaches them, so the installed app keeps them
+   offline. All three are free to use (SIL Open Font License). */
 
 :root {
   /* Custom CSS variables for kid-friendly theme */
@@ -19,8 +10,33 @@
      hard to confuse. */
   --font-family: "Andika", -apple-system, BlinkMacSystemFont, "Segoe UI",
     Roboto, sans-serif;
-  --font-display: "Grandstander", "Andika", system-ui, sans-serif;
-  --font-oups: "Oups", sans-serif;
+  /* Squared like a console: titles, labels and buttons. */
+  --font-display: "Chakra Petch", "Andika", system-ui, sans-serif;
+  /* Stamps and the wordmark. */
+  --font-stencil: "Saira Stencil One", "Chakra Petch", system-ui, sans-serif;
+
+  /* Secret mission control: the nephew's screens are a dark console, and
+     what he reads sits on briefing paper. Contrast with the colour each one
+     sits on is noted beside it (4.5:1 is the minimum for text). */
+  --mc-night: #0f0f1d; /* the header */
+  --mc-navy: #1a1a2e; /* the page: the app's old splash colour */
+  --mc-console: #24243f; /* panels */
+  --mc-line: #3a3a5e; /* borders, the grid */
+  --mc-text: #eef1ff; /* 15.2:1 on navy */
+  --mc-muted: #a9b0d0; /* 8.0:1 on navy */
+  --mc-cyan: #00e5ff; /* main buttons (navy text, 11.1:1), links, focus */
+  --mc-yellow: #ffd84d; /* stickers, stars, rewards (12.3:1) */
+  --mc-green: #39e58c; /* approved (10.4:1) */
+  --mc-purple: #c77dff; /* hints and coaching (6.3:1) */
+  --mc-pink: #ff4d6d; /* errors only (5.3:1) */
+
+  --paper: #f6f0e1;
+  --paper-line: #e2d6b8;
+  --ink: #1a1a2e; /* 15.0:1 on paper */
+  --ink-muted: #4a4e69; /* 7.1:1 */
+  --ink-cyan: #006b80; /* 5.4:1 */
+  --stamp-red: #c8102e; /* 5.2:1 */
+  --stamp-green: #0b7a3e; /* 4.8:1 */
 
   /* Fun background pattern */
   --bg-pattern: radial-gradient(
@@ -75,6 +91,60 @@ body {
   background-attachment: fixed;
 }
 
+/* On the nephew's screens the whole page is the console, including what
+   shows past its edges (the status bar, a bounce at the end of a scroll). */
+html:has(.mission-control),
+html:has(.mission-control) body {
+  background: var(--mc-navy);
+}
+
+html:has(.mission-control) {
+  color-scheme: dark;
+}
+
+html:has(.mission-control) ::-webkit-scrollbar-track {
+  background: var(--mc-night);
+}
+
+html:has(.mission-control) ::-webkit-scrollbar-thumb {
+  background: var(--mc-line);
+}
+
+/* Mission control: Radix's dark theme on the app's navy, with a neon cyan
+   accent. It covers the nephew's screens (src/components/MissionControl)
+   and the dialogs they open, which carry the same classes. The admin stays
+   in the light theme. */
+.radix-themes.dark {
+  --color-background: var(--mc-navy);
+  --color-panel-solid: var(--mc-console);
+  --color-panel-translucent: rgb(36 36 63 / 0.88);
+  --color-surface: rgb(255 255 255 / 0.05);
+  --color-overlay: rgb(8 8 18 / 0.78);
+
+  /* Neon cyan: solid buttons carry navy text. */
+  --cyan-9: var(--mc-cyan);
+  --cyan-10: #66f0ff;
+  --cyan-11: #5ce8ff;
+  --cyan-12: #d4fbff;
+  --cyan-a11: #5ce8ff;
+  --cyan-a12: #d4fbff;
+  --cyan-contrast: var(--mc-navy);
+
+  /* Greys with the navy's blue in them. */
+  --slate-1: #12121f;
+  --slate-2: #1a1a2e;
+  --slate-3: #23233d;
+  --slate-4: #2a2a48;
+  --slate-5: #323253;
+  --slate-6: #3a3a5e;
+  --slate-7: #4a4a72;
+  --slate-8: #5f5f8a;
+  --slate-9: #6e6e94;
+  --slate-10: #7c7ca0;
+  --slate-11: var(--mc-muted);
+  --slate-12: var(--mc-text);
+}
+
 /* Dialogs stay clear of the status bar and the home indicator too. */
 .rt-BaseDialogScroll {
   inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
@@ -84,8 +154,8 @@ body {
 .radix-themes {
   --default-font-family: var(--font-family);
   --heading-font-family: var(--font-display);
-  /* Grandstander headings, a step bigger than Radix's scale. */
-  --heading-font-size-adjust: 1.3;
+  /* Chakra Petch headings, a little bigger than Radix's scale. */
+  --heading-font-size-adjust: 1.12;
 }
 
 /* Radix keeps a heading's line height when the size adjust above makes its
@@ -152,6 +222,12 @@ a:hover {
   .rt-Card {
     animation: slideIn 0.3s ease-out;
   }
+}
+
+/* On the console, buttons speak in console letters. */
+.radix-themes.dark .rt-Button {
+  font-family: var(--font-display);
+  letter-spacing: 0.01em;
 }
 
 /* Button hover effect, only where there is a real hover: on a touch screen

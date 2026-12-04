@@ -7,14 +7,17 @@
   padding: 0.5rem 1rem 2rem;
 }
 
+/* A console label: "Mission en cours", "Mission à améliorer". */
 .subtitle {
   display: block;
   text-align: center;
-  margin-bottom: 2rem;
-  color: var(--gray-11);
-  font-size: 1.1rem;
+  margin-bottom: 1.5rem;
+  color: #5ce8ff;
+  font-family: var(--font-display);
+  font-size: 1.05rem;
+  font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.16em;
   opacity: 0;
 }
 
@@ -55,29 +58,31 @@
   opacity: 0;
 }
 
-/* Everything done: a trophy, in gold. */
+/* Everything done: a trophy, on a panel lit in reward yellow. */
 .emptyState {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
   padding: 2.5rem 2rem;
-  background: var(--amber-2);
+  background: var(--mc-console);
   border-radius: 16px;
-  border: 2px solid var(--amber-6);
+  border: 1px solid rgb(255 216 77 / 0.6);
+  box-shadow: 0 0 28px -6px rgb(255 216 77 / 0.35);
   max-width: 420px;
 }
 
-/* Waiting for Tonton: calm, in the app's own colour, not a warning. */
+/* Waiting for Tonton: calm, in the console's cyan, not a warning. */
 .pendingState {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.75rem;
   padding: 2.5rem 2rem;
-  background: var(--accent-2);
+  background: var(--mc-console);
   border-radius: 16px;
-  border: 2px solid var(--accent-6);
+  border: 1px solid rgb(0 229 255 / 0.45);
+  box-shadow: 0 0 28px -8px rgb(0 229 255 / 0.35);
   max-width: 420px;
 }
 
@@ -110,7 +115,9 @@
   flex: 1;
   max-width: 24rem;
   font-weight: 700;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  box-shadow:
+    0 0 0 1px rgb(0 229 255 / 0.5),
+    0 6px 24px -6px rgb(0 229 255 / 0.65);
 }
 
 .bookButton {
@@ -149,13 +156,20 @@
   }
 }
 
+/* Tonton's advice while he works on it again: a message on the console,
+   in coaching purple. */
 .standingAdvice {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   margin-bottom: 1.5rem;
   padding: 1rem 1.25rem;
-  background: var(--amber-2);
-  border: 2px solid var(--amber-6);
-  border-radius: 16px;
+  background: var(--mc-console);
+  border: 1px solid rgb(199 125 255 / 0.55);
+  border-left: 4px solid var(--mc-purple);
+  border-radius: 12px;
+}
+
+.standingAdvice > :first-child {
+  color: var(--mc-purple);
 }

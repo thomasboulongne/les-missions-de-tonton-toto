@@ -1,0 +1,110 @@
+/* A round radar, centred behind the wordmark; the header crops its top and
+   bottom. 2.6 times the header's height, so the header always shows the
+   same band of it (30% to 70%), where the blips sit. Revealed by the home
+   page animation (useHomeAnimations). */
+.radar {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  height: 260%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The rings and the cross. */
+.radar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1.5px solid rgb(0 229 255 / 0.35);
+  background:
+    linear-gradient(rgb(0 229 255 / 0.18), rgb(0 229 255 / 0.18)) center /
+      100% 1px no-repeat,
+    linear-gradient(rgb(0 229 255 / 0.18), rgb(0 229 255 / 0.18)) center /
+      1px 100% no-repeat,
+    repeating-radial-gradient(
+      circle at center,
+      transparent 0 calc(12.5% - 1.5px),
+      rgb(0 229 255 / 0.22) calc(12.5% - 1.5px) 12.5%
+    );
+}
+
+/* The sweep: a bright edge with a fading trail, turning. */
+.radar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg 290deg,
+    rgb(0 229 255 / 0.08) 320deg,
+    rgb(0 229 255 / 0.32) 359deg,
+    rgb(0 229 255 / 0.7) 360deg
+  );
+  animation: sweep 5s linear infinite;
+}
+
+@keyframes sweep {
+  to {
+    rotate: 360deg;
+  }
+}
+
+.blip {
+  position: absolute;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  margin: -4.5px 0 0 -4.5px;
+  border-radius: 50%;
+  background: var(--tone);
+  box-shadow: 0 0 10px 2px var(--tone);
+  opacity: 0;
+}
+
+/* A ring that grows out of each blip, again and again. */
+.blip::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid var(--tone);
+  animation: ping 2.4s ease-out infinite;
+}
+
+.blip:nth-child(2)::after {
+  animation-delay: 0.8s;
+}
+
+.blip:nth-child(3)::after {
+  animation-delay: 1.6s;
+}
+
+@keyframes ping {
+  from {
+    scale: 0.6;
+    opacity: 0.9;
+  }
+  to {
+    scale: 2.6;
+    opacity: 0;
+  }
+}
+
+.yellow {
+  --tone: var(--mc-yellow);
+}
+
+.green {
+  --tone: var(--mc-green);
+}
+
+.cyan {
+  --tone: var(--mc-cyan);
+}

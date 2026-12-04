@@ -2,8 +2,8 @@ import { useEffect, useRef } from "react";
 import gsap from "gsap";
 import styles from "./Confetti.module.css";
 
-// The header's colours.
-const COLORS = ["#ec0000", "#f500a7", "#f1ad00", "#c27cff", "#108f1d", "#499eff"];
+// Mission control's neon colours, and white.
+const COLORS = ["#00e5ff", "#ffd84d", "#39e58c", "#c77dff", "#ff4d6d", "#ffffff"];
 const PIECES = 60;
 
 function prefersReducedMotion(): boolean {

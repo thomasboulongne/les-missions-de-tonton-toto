@@ -1,8 +1,8 @@
 import { create } from "zustand";
 
-export interface SvgBannerElements {
-  arc: Element;
-  decorations: Element[];
+export interface RadarElements {
+  rings: Element;
+  blips: Element[];
 }
 
 export interface HeadingElements {
@@ -11,7 +11,7 @@ export interface HeadingElements {
 }
 
 export interface AnimationElements {
-  svgBanner: SvgBannerElements | null;
+  radar: RadarElements | null;
   heading: HeadingElements | null;
   subtitle: HTMLElement | null;
   missionCard: HTMLElement | null;
@@ -34,7 +34,7 @@ interface AnimationStore {
 }
 
 const initialElements: AnimationElements = {
-  svgBanner: null,
+  radar: null,
   heading: null,
   subtitle: null,
   missionCard: null,

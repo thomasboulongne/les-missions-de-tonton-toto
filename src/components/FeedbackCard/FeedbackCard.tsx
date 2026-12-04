@@ -57,7 +57,7 @@ export function FeedbackCard({ submission, onDismiss }: FeedbackCardProps) {
 
       <div className={styles.header}>
         {isApproved ? (
-          <h2 className={`${styles.title} ${styles.stamp}`}>Mission accomplie !</h2>
+          <h2 className={`${styles.title} ${styles.stamp}`}>Mission accomplie&nbsp;!</h2>
         ) : (
           <h2 className={styles.title}>Presque ! Un petit réglage et c'est bon</h2>
         )}

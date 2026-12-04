@@ -2,7 +2,8 @@ import { useEffect, useRef } from "react";
 import styles from "./Heading.module.css";
 import { useAnimationStore } from "../../stores/animationStore";
 
-const title = "Tonton";
+// A no-break space: an inline-block with a plain space in it has no width.
+const title = "Tonton\u00a0Toto";
 
 export function Heading({ className }: { className?: string }) {
   const headingTopLineRef = useRef<HTMLSpanElement>(null);
@@ -35,11 +36,19 @@ export function Heading({ className }: { className?: string }) {
   }, [register, unregister]);
 
   return (
-    <h1 className={`${styles.heading} ${className}`}>
-      <span ref={headingTopLineRef} className={styles.headingTopLine}>
+    // One name for screen readers, instead of a letter at a time.
+    <h1
+      className={className ? `${styles.heading} ${className}` : styles.heading}
+      aria-label="Les missions de Tonton Toto"
+    >
+      <span
+        ref={headingTopLineRef}
+        className={styles.headingTopLine}
+        aria-hidden="true"
+      >
         Les missions de
       </span>
-      <span className={styles.headingBottomLine}>
+      <span className={styles.headingBottomLine} aria-hidden="true">
         {title.split("").map((char, index) => (
           <span
             key={index}

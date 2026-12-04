@@ -42,6 +42,7 @@ export function HintsSection({ missionId, hint1, hint2 }: HintsSectionProps) {
             <Button
               size="3"
               variant="soft"
+              color="purple"
               className={styles.revealButton}
               onClick={() => handleReveal(1)}
             >
@@ -62,6 +63,7 @@ export function HintsSection({ missionId, hint1, hint2 }: HintsSectionProps) {
             <Button
               size="3"
               variant="soft"
+              color="purple"
               className={styles.revealButton}
               onClick={() => handleReveal(2)}
               disabled={!revealed.hint1}

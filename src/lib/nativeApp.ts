@@ -8,7 +8,12 @@
  * (netlify/functions/push-subscriptions.ts), like a browser's push
  * subscription. pushNotifications.ts decides when to do what.
  */
-import { registerPlugin, type PluginListenerHandle } from "@capacitor/core";
+import {
+  registerPlugin,
+  SystemBars,
+  SystemBarsStyle,
+  type PluginListenerHandle,
+} from "@capacitor/core";
 import { App } from "@capacitor/app";
 import { PushNotifications } from "@capacitor/push-notifications";
 import { SplashScreen } from "@capacitor/splash-screen";
@@ -159,4 +164,15 @@ export function onNotificationTap(open: (path: string) => void): () => void {
 /** Hides the robot shown while the app starts. */
 export function hideSplashScreen(): void {
   SplashScreen.hide().catch(() => {});
+}
+
+/**
+ * The status bar's icons, for the page under them: light icons over the
+ * nephew's dark screens (src/components/MissionControl), dark ones over the
+ * admin's light page, as the apps start (capacitor.config.ts).
+ */
+export function setSystemBarsFor(page: "dark" | "light"): void {
+  SystemBars.setStyle({
+    style: page === "dark" ? SystemBarsStyle.Dark : SystemBarsStyle.Light,
+  }).catch(() => {});
 }

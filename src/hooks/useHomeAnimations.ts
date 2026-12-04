@@ -1,17 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import gsap from "gsap";
-import { random } from "gsap/all";
 import { useAnimationStore } from "../stores/animationStore";
 import type {
   AnimationElements,
-  SvgBannerElements,
+  RadarElements,
   HeadingElements,
 } from "../stores/animationStore";
 
 /**
  * Home page animations.
  *
- * 1. The header (banner + heading) plays once both are registered.
+ * 1. The header (radar + wordmark) plays once both are registered.
  * 2. Once the header is far enough along, every content element that is
  *    registered (feedback card, subtitle, mission card, empty/pending state,
  *    loading state) is revealed. Elements that mount later (after a
@@ -34,8 +33,8 @@ const CONTENT_KEYS = [
 ] as const satisfies readonly (keyof AnimationElements)[];
 
 // Start revealing content this many seconds into the header animation,
-// so the child doesn't wait for every decoration to settle.
-const CONTENT_START_DELAY = 1.5;
+// so the child doesn't wait for every letter to land.
+const CONTENT_START_DELAY = 1;
 
 function prefersReducedMotion(): boolean {
   return (
@@ -80,27 +79,22 @@ export function useHomeAnimations() {
   const headerTimelineRef = useRef<gsap.core.Timeline | null>(null);
   const revealedRef = useRef(new WeakSet<Element>());
 
-  const { svgBanner, heading } = elements;
+  const { radar, heading } = elements;
 
   // 1. Header
   useEffect(() => {
-    if (!svgBanner || !heading) return;
+    if (!radar || !heading) return;
 
     if (skipEntrance) {
       gsap.set(
-        [
-          svgBanner.arc,
-          ...svgBanner.decorations,
-          heading.topLine,
-          ...heading.bottomLineChars,
-        ],
+        [radar.rings, ...radar.blips, heading.topLine, ...heading.bottomLineChars],
         { opacity: 1 }
       );
       return;
     }
 
     rememberIntroPlayed();
-    const tl = createHeaderTimeline(svgBanner, heading);
+    const tl = createHeaderTimeline(radar, heading);
     tl.call(() => setHeaderReachedContent(true), [], CONTENT_START_DELAY);
     tl.eventCallback("onComplete", () => setHeaderReachedContent(true));
     headerTimelineRef.current = tl;
@@ -109,7 +103,7 @@ export function useHomeAnimations() {
       tl.kill();
       headerTimelineRef.current = null;
     };
-  }, [svgBanner, heading, skipEntrance]);
+  }, [radar, heading, skipEntrance]);
 
   // 2. Content: reveal anything registered that hasn't been revealed yet
   useEffect(() => {
@@ -152,65 +146,44 @@ export function useHomeAnimations() {
 }
 
 function createHeaderTimeline(
-  svgBanner: SvgBannerElements,
+  radar: RadarElements,
   heading: HeadingElements
 ): gsap.core.Timeline {
   const tl = gsap.timeline();
 
-  // 1. SVG Banner - Arc
+  // 1. The radar powers up, then its blips light up one by one.
   tl.fromTo(
-    svgBanner.arc,
-    { scaleY: 0, opacity: 1 },
-    {
-      scaleY: 1,
-      opacity: 1,
-      duration: 1,
-      ease: "elastic.out",
-      transformOrigin: "top center",
-    }
+    radar.rings,
+    { scale: 0.4, opacity: 0 },
+    { scale: 1, opacity: 1, duration: 0.7, ease: "power2.out" }
+  );
+  tl.fromTo(
+    radar.blips,
+    { scale: 0, opacity: 1 },
+    { scale: 1, duration: 0.35, ease: "back.out(3)", stagger: 0.18 },
+    0.45
   );
 
-  // 2. SVG Banner - Decorations
-  tl.fromTo(
-    svgBanner.decorations,
-    {
-      scale: 0,
-      opacity: 1,
-      rotate: "random(-360, 360)",
-      transformOrigin: "center center",
-    },
-    {
-      scale: 1,
-      opacity: 1,
-      rotate: 0,
-      duration: 1,
-      ease: "elastic.out",
-      transformOrigin: "center center",
-      stagger: () => 0.5 + random(0.5, 1),
-    },
-    "-=1.5"
-  );
-
-  // 3. Heading - Top line
+  // 2. "Les missions de" is typed in...
   tl.fromTo(
     heading.topLine,
-    { y: 100, opacity: 0 },
-    { y: 0, opacity: 1, duration: 1, ease: "power2.inOut" },
-    "-=2"
+    { clipPath: "inset(0 100% 0 0)", opacity: 1 },
+    { clipPath: "inset(0 0% 0 0)", duration: 0.6, ease: "steps(15)" },
+    0.2
   );
 
-  // 4. Heading - Bottom line chars
+  // 3. ...then "TONTON TOTO" is stamped, letter by letter.
   tl.fromTo(
     heading.bottomLineChars,
-    { opacity: 1, scale: 0 },
+    { scale: 1.8, opacity: 0 },
     {
       scale: 1,
-      duration: 1,
       opacity: 1,
-      ease: "elastic.out",
-      stagger: 0.1,
+      duration: 0.3,
+      ease: "back.out(2.5)",
+      stagger: 0.06,
     },
-    "-=0.5"
+    0.75
   );
 
   return tl;

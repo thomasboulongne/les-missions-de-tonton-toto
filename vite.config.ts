@@ -14,9 +14,10 @@ export default defineConfig({
         name: "Les missions de Tonton Toto",
         short_name: "Tonton Toto",
         description: "Les missions de programmation mBot2 de Tonton Toto",
-        // Same red as the top of the header, and the page's white behind it.
-        theme_color: "#ec0000",
-        background_color: "#ffffff",
+        // Mission control: the header's night navy, and the page's navy
+        // behind it while the app opens.
+        theme_color: "#0f0f1d",
+        background_color: "#1a1a2e",
         display: "standalone",
         // A tablet on a stand next to the robot is often in landscape.
         orientation: "any",

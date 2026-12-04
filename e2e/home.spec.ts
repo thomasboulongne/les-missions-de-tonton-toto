@@ -28,6 +28,44 @@ test("shows the current mission", async ({ page }) => {
   );
 });
 
+test("mission control: a dark console, the briefing on paper, the admin in light", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission });
+  await page.goto("/");
+  const card = page.getByTestId("mission-card");
+  await expect(card).toHaveCSS("opacity", "1", VISIBLE);
+
+  // The console: the app's navy, behind everything.
+  await expect(page.locator("body")).toHaveCSS(
+    "background-color",
+    "rgb(26, 26, 46)",
+  );
+  // What he reads is navy ink on cream paper, easy to read in daylight.
+  await expect(card).toHaveCSS("background-color", "rgb(246, 240, 225)");
+  await expect(card.getByText(mission.story)).toHaveCSS(
+    "color",
+    "rgb(26, 26, 46)",
+  );
+  // The wordmark reads as one name, not a letter at a time.
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Les missions de Tonton Toto",
+    }),
+  ).toBeVisible();
+
+  // Thomas's side stays light.
+  await page.goto("/admin");
+  await expect(page.getByRole("heading", { name: /Administration/ })).toBeVisible(
+    VISIBLE,
+  );
+  await expect(page.locator("body")).not.toHaveCSS(
+    "background-color",
+    "rgb(26, 26, 46)",
+  );
+});
+
 test("shows how far he is, with a sticker per mission done", async ({
   page,
 }) => {

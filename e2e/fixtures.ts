@@ -353,6 +353,10 @@ export async function fakeApp(page: Page, options: FakeApp = {}) {
           },
           { name: "App", methods: methods(["exitApp", "getInfo", "getState"]) },
           { name: "SplashScreen", methods: methods(["show", "hide"]) },
+          {
+            name: "SystemBars",
+            methods: methods(["setStyle", "show", "hide", "setAnimation"]),
+          },
           ...(platform === "android"
             ? [{ name: "NativePush", methods: methods(["isAvailable"]) }]
             : []),
