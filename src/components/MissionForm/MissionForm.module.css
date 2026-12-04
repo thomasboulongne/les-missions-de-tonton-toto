@@ -65,3 +65,30 @@
     overflow-y: auto;
   }
 }
+
+/* The picture recipe, right under the banner's drop zone. */
+.bannerRecipe {
+  margin-top: -0.5rem;
+  padding: 0.75rem 1rem;
+  border: 1px dashed var(--gray-a7);
+  border-radius: 8px;
+  background: var(--gray-a2);
+}
+
+.recipeText {
+  margin-top: 0.5rem;
+}
+
+.recipeText summary {
+  cursor: pointer;
+  color: var(--accent-11);
+  font-size: var(--font-size-2);
+}
+
+.recipeText pre {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+  font-family: inherit;
+  font-size: var(--font-size-1);
+  color: var(--gray-11);
+}

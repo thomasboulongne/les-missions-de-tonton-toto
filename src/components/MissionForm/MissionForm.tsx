@@ -25,6 +25,7 @@ import type {
   Mission,
   MissionWithSubmissions,
 } from "../../types";
+import { bannerPrompt, type BannerSubject } from "../../missions/banner";
 import type { MissionDraft } from "../../missions/types";
 import styles from "./MissionForm.module.css";
 
@@ -404,6 +405,9 @@ export function MissionForm({
               acceptVideo={false}
               onUploadingChange={trackUpload}
             />
+            {!bannerImageUrl && (
+              <BannerRecipe title={title} story={story} objective={objective} />
+            )}
 
             <MediaUpload
               label="Image de configuration"
@@ -520,5 +524,67 @@ export function MissionForm({
         <MissionCard mission={preview} />
       </aside>
     </div>
+  );
+}
+
+/**
+ * No picture yet: the recipe for one, built from the mission, to paste into
+ * an image generator. Every banner then shows his own mBot2 in the same
+ * style (src/missions/banner.ts).
+ */
+function BannerRecipe(mission: BannerSubject) {
+  const [copied, setCopied] = useState(false);
+  const [open, setOpen] = useState(false);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+
+  const ready = mission.title.trim() !== "" && mission.story.trim() !== "";
+  const prompt = bannerPrompt(mission);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(prompt);
+      setCopied(true);
+      window.clearTimeout(timer.current);
+      timer.current = window.setTimeout(() => setCopied(false), 2500);
+    } catch {
+      // No clipboard here: the recipe opens, to select it by hand.
+      setOpen(true);
+    }
+  };
+
+  return (
+    <Box className={styles.bannerRecipe} data-testid="banner-recipe">
+      <Text as="p" size="2">
+        🎨 Pas encore d'image ? Copie la recette, colle-la dans ChatGPT ou un
+        autre générateur d'images, puis dépose l'image juste au-dessus.
+      </Text>
+      <Flex gap="3" align="center" wrap="wrap" mt="2">
+        <Button
+          type="button"
+          size="2"
+          variant="soft"
+          disabled={!ready}
+          onClick={copy}
+        >
+          {copied ? "✅ Recette copiée" : "📋 Copier la recette de l'image"}
+        </Button>
+        {!ready && (
+          <Text size="1" color="gray">
+            Écris d'abord le titre et l'histoire : la recette s'en sert.
+          </Text>
+        )}
+      </Flex>
+      {ready && (
+        <details
+          className={styles.recipeText}
+          open={open}
+          onToggle={(event) => setOpen(event.currentTarget.open)}
+        >
+          <summary>Voir la recette</summary>
+          <pre>{prompt}</pre>
+        </details>
+      )}
+    </Box>
   );
 }
