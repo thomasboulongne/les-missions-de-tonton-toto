@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Tonton Toto</title>
+    <script src="server.js"></script>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
+        color: #1c2024;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      }
+      main {
+        box-sizing: border-box;
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 12px;
+        padding: calc(24px + env(safe-area-inset-top)) 24px calc(24px + env(safe-area-inset-bottom));
+        text-align: center;
+      }
+      .icon {
+        font-size: 64px;
+      }
+      h1 {
+        margin: 0;
+        font-size: 26px;
+      }
+      p {
+        margin: 0;
+        max-width: 22em;
+        font-size: 18px;
+        line-height: 1.4;
+        color: #60646c;
+      }
+      button {
+        margin-top: 12px;
+        padding: 14px 28px;
+        border: 0;
+        border-radius: 14px;
+        background: #00a2c7;
+        color: #fff;
+        font-size: 20px;
+        font-weight: 600;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <div class="icon" aria-hidden="true">📡</div>
+      <h1>Pas de connexion</h1>
+      <p>Tonton Toto n'arrive pas à charger tes missions. Vérifie le Wi-Fi, puis réessaie&nbsp;!</p>
+      <button id="retry" type="button">🔄 Réessayer</button>
+    </main>
+    <script>
+      var button = document.getElementById("retry");
+      function retry() {
+        button.disabled = true;
+        button.textContent = "⏳ Un instant...";
+        window.location.replace(window.TONTON_SERVER_URL + "/");
+      }
+      button.addEventListener("click", retry);
+      // Try again by itself as soon as the device is back online.
+      window.addEventListener("online", retry);
+    </script>
+  </body>
+</html>

@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Tonton Toto</title>
+    <script src="server.js"></script>
+  </head>
+  <body>
+    <script>
+      // The app normally opens the site directly (server.url in
+      // capacitor.config.ts). This page only exists in case it doesn't.
+      window.location.replace(window.TONTON_SERVER_URL + "/");
+    </script>
+  </body>
+</html>

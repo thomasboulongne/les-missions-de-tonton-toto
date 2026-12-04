@@ -11,9 +11,14 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "capacitor:copy:after": "node native/write-server-url.mjs"
   },
   "dependencies": {
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/push-notifications": "^9.0.2",
+    "@capacitor/splash-screen": "^9.0.2",
     "@neondatabase/serverless": "^1.0.2",
     "@netlify/blobs": "^10.7.13",
     "@radix-ui/themes": "^3.2.1",
@@ -26,6 +31,9 @@
     "zustand": "^5.0.9"
   },
   "devDependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
     "@eslint/js": "^9.39.1",
     "@netlify/functions": "^5.1.2",
     "@playwright/test": "^1.63.0",

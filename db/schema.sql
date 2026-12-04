@@ -48,6 +48,21 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
+-- native_push_tokens: the Android and iOS apps, one row per device that
+-- turned notifications on. token is the device's FCM token (Android) or
+-- APNs device token (iOS); apns_environment remembers whether Apple's
+-- sandbox (apps installed from Xcode) or production (TestFlight, App Store)
+-- accepted it. The app creates this table by itself on databases that
+-- predate it.
+CREATE TABLE IF NOT EXISTS native_push_tokens (
+  id SERIAL PRIMARY KEY,
+  token TEXT UNIQUE NOT NULL,
+  platform VARCHAR(10) NOT NULL CHECK (platform IN ('ios', 'android')),
+  role VARCHAR(10) NOT NULL DEFAULT 'kid' CHECK (role IN ('kid', 'admin')),
+  apns_environment VARCHAR(10) CHECK (apns_environment IN ('production', 'sandbox')),
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+
 -- Migration: Add media_url_2 column if it doesn't exist
 -- ALTER TABLE submissions ADD COLUMN IF NOT EXISTS media_url_2 TEXT;
 

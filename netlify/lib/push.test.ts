@@ -4,6 +4,7 @@ import {
   newMissionMessage,
   newSubmissionMessage,
   notify,
+  pushServices,
   reviewMessage,
 } from "./push";
 
@@ -105,13 +106,33 @@ describe("messages", () => {
   });
 });
 
+describe("pushServices", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("says which push services are set up", () => {
+    vi.stubEnv("VAPID_PUBLIC_KEY", "public");
+    vi.stubEnv("VAPID_PRIVATE_KEY", "private");
+    vi.stubEnv("VAPID_SUBJECT", "mailto:tonton@example.com");
+    vi.stubEnv("APNS_KEY_ID", "");
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "");
+    expect(pushServices()).toEqual({ web: true, ios: false, android: false });
+
+    vi.stubEnv("VAPID_SUBJECT", "");
+    expect(pushServices().web).toBe(false);
+  });
+});
+
 describe("notify", () => {
   afterEach(() => {
     vi.unstubAllEnvs();
   });
 
-  it("does nothing when the VAPID keys are missing", async () => {
+  it("does nothing when no push service is set up", async () => {
     vi.stubEnv("VAPID_PUBLIC_KEY", "");
+    vi.stubEnv("APNS_KEY_ID", "");
+    vi.stubEnv("FIREBASE_SERVICE_ACCOUNT", "");
     const sql = vi.fn();
     const result = await notify(
       sql as never,
