@@ -1,4 +1,7 @@
 .card {
+  /* The hero's layout follows the card's width, not the screen's: the
+     admin's preview is a narrow card on a wide screen. */
+  container-type: inline-size;
   overflow: hidden;
   background: var(--color-panel-solid);
   border-radius: 16px;
@@ -64,10 +67,10 @@
   padding: 0 1rem 1rem;
 }
 
-/* Wide screens (landscape tablets, computers): the picture sits beside the
+/* Wide cards (landscape tablets, computers): the picture sits beside the
    title, difficulty and goal, so the mission fits on the first screen
    instead of starting with a picture as tall as the screen. */
-@media (min-width: 1024px) {
+@container (min-width: 840px) {
   .heroSplit {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

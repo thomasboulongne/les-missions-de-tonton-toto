@@ -42,14 +42,20 @@ function SubmissionMedia({ url, label }: { url: string; label: string }) {
   );
 }
 
+function latestSubmission<T extends { submitted_at: string }>(submissions: T[]): T {
+  return submissions.reduce((latest, s) =>
+    s.submitted_at > latest.submitted_at ? s : latest,
+  );
+}
+
 function getStatusBadge(status: SubmissionStatus) {
   switch (status) {
     case 'approved':
-      return <Badge color="green" size="1">🎉 Validé</Badge>;
+      return <Badge color="green" size="1">🎉 Validée</Badge>;
     case 'needs_work':
       return <Badge color="orange" size="1">💪 À retravailler</Badge>;
     default:
-      return <Badge color="gray" size="1">⏳ En attente</Badge>;
+      return <Badge color="gray" size="1">⏳ À valider</Badge>;
   }
 }
 
@@ -160,12 +166,13 @@ export function Archives() {
                   <Flex align="center" gap="2" mb="2">
                     {hasApprovedSubmission(mission.submissions) ? (
                       <Badge color="green" size="1">
-                        🎉 Réussi <span aria-hidden="true">{stickerFor(mission.id)}</span>
+                        🎉 Réussie <span aria-hidden="true">{stickerFor(mission.id)}</span>
                       </Badge>
                     ) : mission.is_current ? (
                       <Badge color="cyan" size="1">🎯 En cours</Badge>
                     ) : mission.submissions.length > 0 ? (
-                      <Badge color="blue" size="1">📝 Soumis</Badge>
+                      // Same words as Tonton's side: where the last one is at.
+                      getStatusBadge(latestSubmission(mission.submissions).status)
                     ) : null}
                   </Flex>
                   <Heading size="4" className={styles.missionTitle}>

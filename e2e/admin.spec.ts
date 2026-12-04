@@ -81,7 +81,7 @@ test("the missions list shows what comes next, drafts included", async ({
   await expect(titles).toHaveText(["En cours", "Idée", "Plus tard", "Finie"], VISIBLE);
   await expect(card(page, "En cours")).toContainText("🎯 En cours");
   await expect(card(page, "Idée")).toContainText("📝 Brouillon");
-  await expect(card(page, "Finie")).toContainText("✅ Validée");
+  await expect(card(page, "Finie")).toContainText("🎉 Réussie");
   await expect(card(page, "Plus tard")).not.toContainText("En cours");
   await expect(card(page, "Idée").getByRole("button", { name: /Publier/ })).toBeVisible();
   await expect(card(page, "En cours").getByRole("button", { name: /Publier/ })).toHaveCount(0);
@@ -224,3 +224,96 @@ test("editing a mission can remove a hint", async ({ page }) => {
     banner_image_url: null,
   });
 });
+
+test("deleting a mission asks first, in the app's own dialog", async ({ page }) => {
+  const sent = review({ mission_id: 2, status: "needs_work" });
+  await mockApi(page, {
+    session: adminSession,
+    all: [{ ...mission, id: 2, title: "Trop dure", submissions: [sent] }],
+  });
+  const deleted: unknown[] = [];
+  await page.route("**/.netlify/functions/missions", (route) => {
+    if (route.request().method() !== "DELETE") return route.fallback();
+    deleted.push(route.request().postDataJSON());
+    return route.fulfill({ json: { success: true } });
+  });
+
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: /Missions/ }).click();
+  const remove = card(page, "Trop dure").getByRole("button", { name: /Supprimer/ });
+  await remove.click();
+
+  const dialog = page.getByRole("alertdialog");
+  await expect(dialog).toContainText("Supprimer « Trop dure » ?");
+  await expect(dialog).toContainText("avec l'envoi de ton neveu");
+  await dialog.getByRole("button", { name: "Annuler" }).click();
+  await expect(dialog).toBeHidden();
+  expect(deleted).toEqual([]);
+
+  await remove.click();
+  await page.getByRole("alertdialog").getByRole("button", { name: /Supprimer/ }).click();
+  await expect.poll(() => deleted).toEqual([{ id: 2 }]);
+});
+
+test("a review shows the video big, beside what he wrote on a computer", async ({
+  page,
+}, testInfo) => {
+  const sent = review({
+    status: "pending",
+    reviewed: false,
+    reviewed_at: null,
+    review_notes: null,
+    media_url: "/images/uploads/robot.mp4",
+    media_url_2: "/images/uploads/programme.png",
+  });
+  await mockApi(page, { session: adminSession, submissions: [sent] });
+  await page.route("**/images/uploads/programme.png**", (route) =>
+    route.fulfill({ path: "public/pwa-512x512.png" }),
+  );
+
+  await page.goto("/admin");
+  const video = page.locator('video[src="/images/uploads/robot.mp4"]');
+  await expect(video).toBeVisible(VISIBLE);
+  await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toBeVisible();
+
+  const videoBox = await video.boundingBox();
+  const textBox = await page.getByText("Ce qui s'est passé :").boundingBox();
+  if (testInfo.project.name === "desktop") {
+    // On the left, next to what he wrote, much bigger than a thumbnail.
+    expect(videoBox!.x + videoBox!.width).toBeLessThanOrEqual(textBox!.x);
+    expect(videoBox!.width).toBeGreaterThan(500);
+  } else {
+    expect(videoBox!.width).toBeGreaterThan(300);
+  }
+
+  // The same words as on his side.
+  await expect(page.getByText("⏳ À valider", { exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "🎉 Valider" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "💪 À retravailler" })).toBeVisible();
+  await expect(page.getByLabel("Message pour ton neveu :")).toBeVisible();
+});
+
+test("the mission form shows what his nephew will see, as it is typed", async ({
+  page,
+}, testInfo) => {
+  await mockApi(page, { session: adminSession });
+  await page.goto("/admin");
+  await page.getByRole("tab", { name: /Nouvelle mission/ }).click();
+
+  await page.getByLabel("Titre *").fill("Le Robot Peintre");
+  await page.getByLabel("Objectif *").fill("Dessine un carré");
+  await page.getByLabel(/Critères de réussite/).fill("Un carré\nQuatre coins");
+
+  const preview = page.getByRole("complementary", { name: "Aperçu de la mission" });
+  await expect(preview.getByRole("heading", { name: "Le Robot Peintre" })).toBeVisible();
+  await expect(preview).toContainText("🎯 Ta missionDessine un carré");
+  await expect(preview.getByRole("listitem")).toHaveText(["Un carré", "Quatre coins"]);
+
+  if (testInfo.project.name === "desktop") {
+    // Beside the form.
+    const fieldBox = await page.getByLabel("Titre *").boundingBox();
+    const previewBox = await preview.boundingBox();
+    expect(previewBox!.x).toBeGreaterThan(fieldBox!.x + fieldBox!.width);
+  }
+});
+

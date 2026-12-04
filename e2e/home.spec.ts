@@ -314,9 +314,11 @@ test("archives show the stickers and keep the next missions a surprise", async (
   await expect(page.getByRole("heading", { level: 1 }).filter({ hasText: /Finie|En cours|Secrète/ })).toHaveText(["En cours", "Finie"]);
   await expect(page.getByText(/Secrète/)).toHaveCount(0);
   await expect(page.getByText("🔒 Encore 2 missions à débloquer", { exact: false })).toBeVisible();
+  await expect(page.getByText("🎉 Réussie")).toBeVisible();
 
-  // Both things he sent show in the page.
+  // Both things he sent show in the page, with Tonton's word for it.
   await page.getByText("Voir plus").last().click();
+  await expect(page.getByText("🎉 Validée")).toBeVisible();
   await expect(page.locator('video[src="/images/uploads/robot.mp4"]')).toBeVisible();
   await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toBeVisible();
 });

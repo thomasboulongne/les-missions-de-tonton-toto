@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useId, useRef } from "react";
 import {
   Box,
   Button,
@@ -18,13 +18,23 @@ import {
 } from "../../lib/notificationResult";
 import { errorText } from "../../lib/errors";
 import { MediaUpload } from "../MediaUpload";
+import { MissionCard } from "../MissionCard";
 import type {
   CreateMissionInput,
   Difficulty,
+  Mission,
   MissionWithSubmissions,
 } from "../../types";
 import type { MissionDraft } from "../../missions/types";
 import styles from "./MissionForm.module.css";
+
+/** One item per non-empty line. */
+function lines(text: string): string[] {
+  return text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+}
 
 const difficulties: { value: Difficulty; label: string }[] = [
   { value: "easy", label: "⭐ Facile" },
@@ -75,6 +85,7 @@ export function MissionForm({
   // Title of the idea the form was filled with, until the mission is created.
   const [prefilledFrom, setPrefilledFrom] = useState<string | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  const id = useId();
 
   // Fill the form with an idea, keeping the images and options.
   useEffect(() => {
@@ -132,15 +143,8 @@ export function MissionForm({
       setIsSubmitting(true);
 
       try {
-        const constraints = constraintsText
-          .split("\n")
-          .map((c) => c.trim())
-          .filter((c) => c.length > 0);
-
-        const success_criteria = criteriaText
-          .split("\n")
-          .map((c) => c.trim())
-          .filter((c) => c.length > 0);
+        const constraints = lines(constraintsText);
+        const success_criteria = lines(criteriaText);
 
         const data: CreateMissionInput = {
           title,
@@ -220,223 +224,301 @@ export function MissionForm({
     ]
   );
 
+  // What the nephew will see, as the form stands.
+  const preview: Mission = {
+    id: mission?.id ?? 0,
+    title: title.trim() || "Titre de la mission",
+    story: story.trim() || "L'histoire de la mission…",
+    objective: objective.trim() || "Ce qu'il doit faire…",
+    constraints: lines(constraintsText),
+    success_criteria: lines(criteriaText),
+    difficulty,
+    banner_image_url: bannerImageUrl || null,
+    setup_image_url: setupImageUrl || null,
+    hint1: hint1.trim() || null,
+    hint2: hint2.trim() || null,
+    created_at: mission?.created_at ?? "",
+    position: mission?.position ?? null,
+    is_draft: isDraft,
+  };
+
   return (
-    <Box className={styles.container} ref={containerRef}>
-      <Flex justify="between" align="center" mb="4">
-        <Heading
-          size="5"
-          className={styles.heading}
-          style={{ marginBottom: 0 }}
-        >
-          {isEditing
-            ? `Modifier la mission #${mission.id}`
-            : "Nouvelle mission"}
-        </Heading>
-        {isEditing && onCancel && (
-          <Button variant="soft" color="gray" onClick={onCancel}>
-            ✕ Annuler
-          </Button>
-        )}
-      </Flex>
-
-      {prefilledFrom && !isEditing && (
-        <Callout.Root color="cyan" mb="4">
-          <Callout.Text>
-            ✨ Rempli avec « {prefilledFrom} ». Relis-la, change ce que tu
-            veux, ajoute une image si tu en as une, puis crée la mission.
-          </Callout.Text>
-        </Callout.Root>
-      )}
-
-      <form onSubmit={handleSubmit}>
-        <Flex direction="column" gap="4">
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Titre *
-            </Text>
-            <TextField.Root
-              placeholder="Le Robot Danseur"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Histoire (accroche) *
-            </Text>
-            <TextArea
-              placeholder="Tonton Toto a découvert que son mBot2 adore la musique..."
-              value={story}
-              onChange={(e) => setStory(e.target.value)}
-              required
-              rows={3}
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Objectif *
-            </Text>
-            <TextField.Root
-              placeholder="Programme le mBot2 pour qu'il fasse une danse de 10 secondes"
-              value={objective}
-              onChange={(e) => setObjective(e.target.value)}
-              required
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Contraintes * (une par ligne)
-            </Text>
-            <TextArea
-              placeholder="Utilise au moins 3 mouvements différents&#10;Le robot doit tourner au moins une fois"
-              value={constraintsText}
-              onChange={(e) => setConstraintsText(e.target.value)}
-              required
-              rows={3}
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Critères de réussite * (un par ligne)
-            </Text>
-            <TextArea
-              placeholder="Le robot bouge pendant au moins 10 secondes&#10;On voit au moins 3 mouvements distincts"
-              value={criteriaText}
-              onChange={(e) => setCriteriaText(e.target.value)}
-              required
-              rows={3}
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Difficulté
-            </Text>
-            <Select.Root
-              key={`difficulty-${mission?.id ?? "new"}`}
-              value={difficulty}
-              onValueChange={(v) => {
-                if (v && difficulties.some((d) => d.value === v)) {
-                  setDifficulty(v as Difficulty);
-                }
-              }}
-            >
-              <Select.Trigger className={styles.select} />
-              <Select.Content>
-                {difficulties.map((difficulty) => (
-                  <Select.Item key={difficulty.value} value={difficulty.value}>
-                    {difficulty.label}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select.Root>
-          </Box>
-
-          <MediaUpload
-            label="Image bannière"
-            value={bannerImageUrl}
-            onChange={setBannerImageUrl}
-            placeholder="Glissez une image de bannière ou cliquez pour parcourir"
-            acceptVideo={false}
-            onUploadingChange={trackUpload}
-          />
-
-          <MediaUpload
-            label="Image de configuration"
-            value={setupImageUrl}
-            onChange={setSetupImageUrl}
-            placeholder="Glissez une image de configuration ou cliquez pour parcourir"
-            acceptVideo={false}
-            onUploadingChange={trackUpload}
-          />
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Indice 1
-            </Text>
-            <TextArea
-              placeholder="Premier indice pour aider..."
-              value={hint1}
-              onChange={(e) => setHint1(e.target.value)}
-              rows={2}
-            />
-          </Box>
-
-          <Box>
-            <Text as="label" size="2" weight="bold" className={styles.label}>
-              Indice 2
-            </Text>
-            <TextArea
-              placeholder="Deuxième indice si besoin..."
-              value={hint2}
-              onChange={(e) => setHint2(e.target.value)}
-              rows={2}
-            />
-          </Box>
-
-          {canBeDraft && (
-            <Text as="label" size="2">
-              <Flex gap="2" align="center">
-                <Checkbox
-                  checked={isDraft}
-                  onCheckedChange={(checked) => setIsDraft(checked === true)}
-                />
-                📝 Garder en brouillon (ton neveu ne la verra pas)
-              </Flex>
-            </Text>
-          )}
-
-          {!isDraft && (!isEditing || mission.is_draft) && (
-            <Text as="label" size="2">
-              <Flex gap="2" align="center">
-                <Checkbox
-                  checked={notifyKid}
-                  onCheckedChange={(checked) => setNotifyKid(checked === true)}
-                />
-                🔔 Envoyer une notification à mon neveu
-              </Flex>
-            </Text>
-          )}
-
-          {error && (
-            <Text color="red" size="2" role="alert">
-              {error}
-            </Text>
-          )}
-
-          {success && (
-            <Box className={styles.successMessage} role="status">
-              {success}
-            </Box>
-          )}
-
-          <Button
-            type="submit"
-            size="3"
-            disabled={isSubmitting || uploadsInProgress > 0}
-            className={styles.submitButton}
+    <div className={styles.layout}>
+      <Box className={styles.container} ref={containerRef}>
+        <Flex justify="between" align="center" mb="4">
+          <Heading
+            size="5"
+            className={styles.heading}
+            style={{ marginBottom: 0 }}
           >
-            {uploadsInProgress > 0
-              ? "⏳ Attends la fin de l'envoi des images..."
-              : isSubmitting
-              ? isEditing
-                ? "Mise à jour..."
-                : "Création en cours..."
-              : isEditing
-              ? mission.is_draft && !isDraft
-                ? "🚀 Publier la mission"
-                : "💾 Enregistrer les modifications"
-              : isDraft
-              ? "📝 Enregistrer le brouillon"
-              : "🎯 Créer la mission"}
-          </Button>
+            {isEditing
+              ? `Modifier la mission #${mission.id}`
+              : "Nouvelle mission"}
+          </Heading>
+          {isEditing && onCancel && (
+            <Button variant="soft" color="gray" onClick={onCancel}>
+              ✕ Annuler
+            </Button>
+          )}
         </Flex>
-      </form>
-    </Box>
+
+        {prefilledFrom && !isEditing && (
+          <Callout.Root color="cyan" mb="4">
+            <Callout.Text>
+              ✨ Rempli avec « {prefilledFrom} ». Relis-la, change ce que tu
+              veux, ajoute une image si tu en as une, puis crée la mission.
+            </Callout.Text>
+          </Callout.Root>
+        )}
+
+        <form onSubmit={handleSubmit}>
+          <Flex direction="column" gap="4">
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-title`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Titre *
+              </Text>
+              <TextField.Root
+                id={`${id}-title`}
+                placeholder="Le Robot Danseur"
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                required
+              />
+            </Box>
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-story`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Histoire (accroche) *
+              </Text>
+              <TextArea
+                id={`${id}-story`}
+                placeholder="Tonton Toto a découvert que son mBot2 adore la musique..."
+                value={story}
+                onChange={(e) => setStory(e.target.value)}
+                required
+                rows={3}
+              />
+            </Box>
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-objective`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Objectif *
+              </Text>
+              <TextArea
+                id={`${id}-objective`}
+                placeholder="Programme le mBot2 pour qu'il fasse une danse de 10 secondes"
+                value={objective}
+                onChange={(e) => setObjective(e.target.value)}
+                required
+                rows={2}
+              />
+            </Box>
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-constraints`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Contraintes * (une par ligne)
+              </Text>
+              <TextArea
+                id={`${id}-constraints`}
+                placeholder="Utilise au moins 3 mouvements différents&#10;Le robot doit tourner au moins une fois"
+                value={constraintsText}
+                onChange={(e) => setConstraintsText(e.target.value)}
+                required
+                rows={3}
+              />
+            </Box>
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-criteria`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Critères de réussite * (un par ligne)
+              </Text>
+              <TextArea
+                id={`${id}-criteria`}
+                placeholder="Le robot bouge pendant au moins 10 secondes&#10;On voit au moins 3 mouvements distincts"
+                value={criteriaText}
+                onChange={(e) => setCriteriaText(e.target.value)}
+                required
+                rows={3}
+              />
+            </Box>
+
+            <Box>
+              <Text as="label" size="2" weight="bold" className={styles.label}>
+                Difficulté
+              </Text>
+              <Select.Root
+                key={`difficulty-${mission?.id ?? "new"}`}
+                value={difficulty}
+                onValueChange={(v) => {
+                  if (v && difficulties.some((d) => d.value === v)) {
+                    setDifficulty(v as Difficulty);
+                  }
+                }}
+              >
+                <Select.Trigger className={styles.select} />
+                <Select.Content>
+                  {difficulties.map((difficulty) => (
+                    <Select.Item key={difficulty.value} value={difficulty.value}>
+                      {difficulty.label}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select.Root>
+            </Box>
+
+            <MediaUpload
+              label="Image bannière"
+              value={bannerImageUrl}
+              onChange={setBannerImageUrl}
+              placeholder="Glisse une image de bannière ou clique pour la choisir"
+              acceptVideo={false}
+              onUploadingChange={trackUpload}
+            />
+
+            <MediaUpload
+              label="Image de configuration"
+              value={setupImageUrl}
+              onChange={setSetupImageUrl}
+              placeholder="Glisse une image de configuration ou clique pour la choisir"
+              acceptVideo={false}
+              onUploadingChange={trackUpload}
+            />
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-hint1`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Indice 1
+              </Text>
+              <TextArea
+                id={`${id}-hint1`}
+                placeholder="Premier indice pour aider..."
+                value={hint1}
+                onChange={(e) => setHint1(e.target.value)}
+                rows={2}
+              />
+            </Box>
+
+            <Box>
+              <Text
+                as="label"
+                htmlFor={`${id}-hint2`}
+                size="2"
+                weight="bold"
+                className={styles.label}
+              >
+                Indice 2
+              </Text>
+              <TextArea
+                id={`${id}-hint2`}
+                placeholder="Deuxième indice si besoin..."
+                value={hint2}
+                onChange={(e) => setHint2(e.target.value)}
+                rows={2}
+              />
+            </Box>
+
+            {canBeDraft && (
+              <Text as="label" size="2">
+                <Flex gap="2" align="center">
+                  <Checkbox
+                    checked={isDraft}
+                    onCheckedChange={(checked) => setIsDraft(checked === true)}
+                  />
+                  📝 Garder en brouillon (ton neveu ne la verra pas)
+                </Flex>
+              </Text>
+            )}
+
+            {!isDraft && (!isEditing || mission.is_draft) && (
+              <Text as="label" size="2">
+                <Flex gap="2" align="center">
+                  <Checkbox
+                    checked={notifyKid}
+                    onCheckedChange={(checked) => setNotifyKid(checked === true)}
+                  />
+                  🔔 Envoyer une notification à mon neveu
+                </Flex>
+              </Text>
+            )}
+
+            {error && (
+              <Text color="red" size="2" role="alert">
+                {error}
+              </Text>
+            )}
+
+            {success && (
+              <Box className={styles.successMessage} role="status">
+                {success}
+              </Box>
+            )}
+
+            <Button
+              type="submit"
+              size="3"
+              disabled={isSubmitting || uploadsInProgress > 0}
+              className={styles.submitButton}
+            >
+              {uploadsInProgress > 0
+                ? "⏳ Attends la fin de l'envoi des images..."
+                : isSubmitting
+                ? isEditing
+                  ? "Mise à jour..."
+                  : "Création en cours..."
+                : isEditing
+                ? mission.is_draft && !isDraft
+                  ? "🚀 Publier la mission"
+                  : "💾 Enregistrer les modifications"
+                : isDraft
+                ? "📝 Enregistrer le brouillon"
+                : "🎯 Créer la mission"}
+            </Button>
+          </Flex>
+        </form>
+      </Box>
+
+      {/* Beside the form on a computer, under it on a phone. */}
+      <aside className={styles.preview} aria-label="Aperçu de la mission">
+        <Heading as="h2" size="3" className={styles.previewTitle}>
+          👀 Ce que ton neveu verra
+        </Heading>
+        <MissionCard mission={preview} />
+      </aside>
+    </div>
   );
 }
