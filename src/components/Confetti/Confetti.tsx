@@ -59,7 +59,12 @@ export function Confetti() {
   }, []);
 
   return (
-    <div ref={rootRef} className={styles.root} aria-hidden="true">
+    <div
+      ref={rootRef}
+      className={styles.root}
+      aria-hidden="true"
+      data-testid="confetti"
+    >
       {Array.from({ length: PIECES }, (_, index) => (
         <span
           key={index}
