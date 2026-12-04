@@ -1,7 +1,6 @@
-import type { Context } from '@netlify/functions';
 import { neon } from '@neondatabase/serverless';
 
-export default async (req: Request, _context: Context) => {
+export default async (req: Request) => {
   const sql = neon(process.env.DATABASE_URL!);
 
   // CORS headers

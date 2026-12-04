@@ -101,7 +101,7 @@ export function SubmissionDialog({
         media_url_2: mediaUrl2 || undefined,
       });
       setSuccess(true);
-    } catch (err) {
+    } catch {
       setError('Oups ! Une erreur est survenue. Réessaie !');
     } finally {
       setIsSubmitting(false);

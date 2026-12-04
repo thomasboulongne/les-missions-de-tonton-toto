@@ -1,6 +1,5 @@
-import type { Context } from '@netlify/functions';
 
-export default async (req: Request, _context: Context) => {
+export default async (req: Request) => {
   // CORS headers
   const headers = {
     'Content-Type': 'application/json',
