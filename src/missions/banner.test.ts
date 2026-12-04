@@ -21,7 +21,7 @@ describe("bannerPrompt", () => {
     expect(prompt).toContain("Makeblock mBot2");
     expect(prompt).toContain("No arms, no legs");
     expect(prompt).toContain("No text, letters, numbers or logos");
-    expect(prompt).toContain("middle third");
+    expect(prompt).toContain("the top and bottom are sometimes cropped");
   });
 
   it("leaves the goal out when there is none yet", () => {
