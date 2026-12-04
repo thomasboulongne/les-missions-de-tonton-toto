@@ -1,8 +1,10 @@
 /* Les missions de Tonton Toto - Global Styles */
 
-@import url("https://fonts.googleapis.com/css2?family=Cuprum:wght@400;500;600;700&family=Grandstander:wght@400;500;600;700;800&display=swap");
+/* Andika (body) and Grandstander (headings) are self-hosted: see the
+   @fontsource imports in main.tsx. The service worker precaches them, so the
+   installed app keeps its fonts offline. */
 
-/* Local custom font - place your .otf file in /public/fonts/ */
+/* The TONTON wordmark. Its licence says "personal use only". */
 @font-face {
   font-family: "Oups";
   src: url("/fonts/Oups.otf") format("opentype");
@@ -13,9 +15,11 @@
 
 :root {
   /* Custom CSS variables for kid-friendly theme */
-  --font-family: "Cuprum", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
-    sans-serif;
-  --font-display: "Grandstander", cursive;
+  /* Andika is made by SIL for beginning readers: wide, open letters that are
+     hard to confuse. */
+  --font-family: "Andika", -apple-system, BlinkMacSystemFont, "Segoe UI",
+    Roboto, sans-serif;
+  --font-display: "Grandstander", "Andika", system-ui, sans-serif;
   --font-oups: "Oups", sans-serif;
 
   /* Fun background pattern */
@@ -80,7 +84,14 @@ body {
 .radix-themes {
   --default-font-family: var(--font-family);
   --heading-font-family: var(--font-display);
-  --heading-font-size-adjust: 1.5;
+  /* Grandstander headings, a step bigger than Radix's scale. */
+  --heading-font-size-adjust: 1.3;
+}
+
+/* Radix keeps a heading's line height when the size adjust above makes its
+   text bigger, so wrapped headings would overlap. Size it from the text. */
+.radix-themes .rt-Heading {
+  line-height: 1.15;
 }
 
 /* Links */
@@ -125,16 +136,6 @@ a:hover {
   }
 }
 
-@keyframes pulse {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.7;
-  }
-}
-
 @keyframes slideIn {
   from {
     opacity: 0;
@@ -147,33 +148,38 @@ a:hover {
 }
 
 /* Apply animation to cards */
-.rt-Card {
-  animation: slideIn 0.3s ease-out;
+@media (prefers-reduced-motion: no-preference) {
+  .rt-Card {
+    animation: slideIn 0.3s ease-out;
+  }
 }
 
-/* Button hover effect */
+/* Button hover effect, only where there is a real hover: on a touch screen
+   the lifted state would stick after a tap. */
 .rt-Button {
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
-.rt-Button:hover:not(:disabled) {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+@media (hover: hover) {
+  .rt-Button:hover:not(:disabled) {
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  }
 }
 
 .rt-Button:active:not(:disabled) {
   transform: translateY(0);
 }
 
-/* Badge pulse effect for pending items */
-.rt-Badge[data-accent-color="orange"] {
-  animation: pulse 2s ease-in-out infinite;
-}
-
-/* Responsive typography */
-@media (max-width: 640px) {
-  html {
-    font-size: 14px;
+/* When the device asks for less motion, CSS animations finish at once (the
+   GSAP ones check the same setting themselves). */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

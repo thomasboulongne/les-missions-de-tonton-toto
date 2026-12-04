@@ -1,3 +1,13 @@
+// Styles load first, in this order: Radix's base styles, the fonts, the
+// global styles, then (through App) each component's CSS module. A later rule
+// beats an earlier one of the same weight, so the app's own styles must come
+// after Radix's, or Radix silently undoes them (e.g. `.rt-Box{display:block}`
+// over a module's `display:flex`).
+import "@radix-ui/themes/styles.css";
+import "@fontsource/andika/latin-400.css";
+import "@fontsource/andika/latin-700.css";
+import "@fontsource/grandstander/latin-700.css";
+import "./styles/global.css";
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
