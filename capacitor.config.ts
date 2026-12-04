@@ -25,8 +25,9 @@ const config: CapacitorConfig = {
   // Tells the apps' requests apart from browsers' in Netlify's logs. The
   // website itself looks for the native bridge (src/lib/platform.ts).
   appendUserAgent: "TontonTotoApp",
-  // The app's background, shown while the site loads.
-  backgroundColor: "#f5f7fa",
+  // The app's background, shown while the site loads: the navy of the
+  // nephew's screens (the admin is light, but only Thomas's copy opens on it).
+  backgroundColor: "#1a1a2e",
   server: {
     url: serverUrl,
     errorPath: "offline.html",
@@ -38,7 +39,7 @@ const config: CapacitorConfig = {
       // 4 seconds if it never does (no network, for instance).
       launchAutoHide: true,
       launchShowDuration: 4000,
-      backgroundColor: "#f5f7fa",
+      backgroundColor: "#1a1a2e",
       showSpinner: false,
     },
     PushNotifications: {
@@ -47,10 +48,11 @@ const config: CapacitorConfig = {
       presentationOptions: ["sound", "banner", "list"],
     },
     SystemBars: {
-      // Dark status bar icons: the site is light. It draws under the bars
-      // and keeps its content clear of them (viewport-fit=cover in
-      // index.html, --safe-* in src/styles/global.css).
-      style: "LIGHT",
+      // Light status bar icons over the navy launch screen. Then each page
+      // picks its own (setSystemBarsFor in src/lib/nativeApp.ts). The site
+      // draws under the bars and keeps its content clear of them
+      // (viewport-fit=cover in index.html, --safe-* in src/styles/global.css).
+      style: "DARK",
       initialViewportFitValueHint: "cover",
     },
   },
