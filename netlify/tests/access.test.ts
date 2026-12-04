@@ -80,6 +80,14 @@ describe("access control", () => {
       () => missions(req("missions", "DELETE", kidCookie(), {})),
     ],
     [
+      "reorder the missions",
+      () => missions(req("missions", "PUT", kidCookie(), { order: [] })),
+    ],
+    [
+      "see Thomas's drafts",
+      () => missions(req("missions?drafts=true", "GET", kidCookie())),
+    ],
+    [
       "review a submission",
       () => submissions(req("submissions", "PATCH", kidCookie(), {})),
     ],

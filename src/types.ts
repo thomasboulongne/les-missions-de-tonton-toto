@@ -15,6 +15,10 @@ export interface Mission {
   hint1: string | null;
   hint2: string | null;
   created_at: string;
+  /** Thomas's order, 1 first: the nephew works through the missions in it. */
+  position: number | null;
+  /** Hidden from the nephew until Thomas publishes it. */
+  is_draft: boolean;
 }
 
 export interface Submission {
@@ -37,6 +41,8 @@ export interface SubmissionWithMission extends Submission {
 
 export interface MissionWithSubmissions extends Mission {
   submissions: Submission[];
+  /** The one the nephew is working on. */
+  is_current: boolean;
 }
 
 export interface CreateMissionInput {
@@ -50,6 +56,8 @@ export interface CreateMissionInput {
   setup_image_url?: string;
   hint1?: string;
   hint2?: string;
+  /** Saved without the nephew seeing it (default false). */
+  is_draft?: boolean;
 }
 
 /** Fields to change on a mission; null removes an optional one. */
@@ -90,9 +98,11 @@ export interface ReviewedSubmission extends SubmissionWithMission {
   notification: PushResult | null;
 }
 
-export interface CreatedMission extends Mission {
-  /** False when older missions still come first. */
+/** A mission Thomas just created or changed. */
+export interface SavedMission extends Mission {
+  /** False for a draft, or when other missions come first. */
   is_current: boolean;
+  /** Null when the nephew wasn't told (see `notify_kid`). */
   notification: PushResult | null;
 }
 

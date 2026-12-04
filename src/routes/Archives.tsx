@@ -28,8 +28,9 @@ export function Archives() {
     const fetchMissions = async () => {
       try {
         setLoading(true);
+        // The server sends Thomas's order; the latest come first here.
         const data = await getAllMissions();
-        setMissions(data);
+        setMissions(data.reverse());
       } catch {
         setError('Impossible de charger les missions');
       } finally {
