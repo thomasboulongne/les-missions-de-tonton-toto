@@ -41,6 +41,28 @@ async function recordDevices(page: Page) {
   return requests;
 }
 
+/** Records the service workers the page registers (none get installed). */
+async function spyOnServiceWorker(page: Page) {
+  const registered: string[] = [];
+  await page.exposeFunction("swRegistered", (url: string) => registered.push(url));
+  await page.addInitScript(() => {
+    const page = globalThis as unknown as {
+      navigator: { serviceWorker?: object };
+      swRegistered: (url: string) => void;
+    };
+    if (page.navigator.serviceWorker) {
+      Object.defineProperty(page.navigator.serviceWorker, "register", {
+        configurable: true,
+        value: async (url: string) => {
+          page.swRegistered(String(url));
+          throw new Error("not in tests");
+        },
+      });
+    }
+  });
+  return registered;
+}
+
 async function calledMethods(page: Page) {
   return (await appCalls(page)).map((call) => `${call.plugin}.${call.method}`);
 }
@@ -316,22 +338,7 @@ test("the app has camera buttons for the mission's photo or video", async ({
 test("the website keeps its own file picker and service worker", async ({
   page,
 }) => {
-  const registered: string[] = [];
-  await page.exposeFunction("swRegistered", (url: string) => registered.push(url));
-  await page.addInitScript(() => {
-    const container = navigator.serviceWorker;
-    if (container) {
-      Object.defineProperty(container, "register", {
-        configurable: true,
-        value: async (url: string) => {
-          (globalThis as unknown as { swRegistered: (url: string) => void }).swRegistered(
-            String(url),
-          );
-          throw new Error("not in tests");
-        },
-      });
-    }
-  });
+  const registered = await spyOnServiceWorker(page);
   await mockApi(page, { current: mission });
 
   await page.goto("/");
@@ -342,22 +349,7 @@ test("the website keeps its own file picker and service worker", async ({
 });
 
 test("the apps do without the service worker", async ({ page }) => {
-  const registered: string[] = [];
-  await page.exposeFunction("swRegistered", (url: string) => registered.push(url));
-  await page.addInitScript(() => {
-    const container = navigator.serviceWorker;
-    if (container) {
-      Object.defineProperty(container, "register", {
-        configurable: true,
-        value: async (url: string) => {
-          (globalThis as unknown as { swRegistered: (url: string) => void }).swRegistered(
-            String(url),
-          );
-          throw new Error("not in tests");
-        },
-      });
-    }
-  });
+  const registered = await spyOnServiceWorker(page);
   await fakeApp(page);
   await mockApi(page, { current: mission });
 
