@@ -34,6 +34,15 @@
       rgba(156, 39, 176, 0.05) 0%,
       transparent 70%
     );
+
+  /* The screen without what the system draws over the page (status bar,
+     notch, home indicator) in the Android and iOS apps and on iPhones;
+     see viewport-fit=cover in index.html. Everywhere else the insets are 0. */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --screen-height: calc(100vh - var(--safe-top) - var(--safe-bottom));
 }
 
 * {
@@ -56,9 +65,15 @@ h6 {
 body {
   margin: 0;
   min-height: 100vh;
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
   background: var(--bg-pattern),
     linear-gradient(135deg, #f5f7fa 0%, #e4e8ec 100%);
   background-attachment: fixed;
+}
+
+/* Dialogs stay clear of the status bar and the home indicator too. */
+.rt-BaseDialogScroll {
+  inset: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
 }
 
 /* Override Radix themes font */

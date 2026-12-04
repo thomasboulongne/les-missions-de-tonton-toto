@@ -18,6 +18,7 @@ import { MissionForm } from "../components/MissionForm";
 import { DifficultyBadge } from "../components/DifficultyBadge";
 import { OptimizedImage } from "../components/OptimizedImage";
 import { NotificationToggle } from "../components/NotificationToggle";
+import { ChangeAppUser } from "../components/NativeApp";
 import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
 import { isVideoUrl } from "../lib/upload";
@@ -659,6 +660,7 @@ export function Admin() {
           </Tabs.Content>
         </Box>
       </Tabs.Root>
+      <ChangeAppUser />
     </Container>
   );
 }

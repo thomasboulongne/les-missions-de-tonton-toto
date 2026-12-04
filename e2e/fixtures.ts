@@ -51,6 +51,8 @@ interface MockApi {
   /** null: the server has no VAPID keys. */
   vapidKey?: string | null;
   pushDevices?: { kid: number; admin: number };
+  /** Which push services the server can send through (all by default). */
+  pushServices?: { web: boolean; ios: boolean; android: boolean };
 }
 
 /** A well-formed VAPID public key (65 bytes, base64url). */
@@ -103,6 +105,8 @@ export async function mockApi(page: Page, api: MockApi) {
         return route.fulfill({ status: 503, json: { error: "not configured" } });
       }
       body = { publicKey: api.vapidKey ?? VAPID_KEY };
+    } else if (path === "push-config") {
+      body = api.pushServices ?? { web: true, ios: true, android: true };
     } else if (path === "push-subscriptions") {
       const method = route.request().method();
       body =
@@ -220,4 +224,184 @@ export async function withoutPush(page: Page) {
     delete page.PushManager;
     delete page.Notification;
   });
+}
+
+interface FakeApp {
+  platform?: "android" | "ios";
+  /** Who the app was set up for; null: its first launch. */
+  user?: "kid" | "admin" | null;
+  /** The notification permission when the app starts. */
+  permission?: "granted" | "denied" | "prompt";
+  /** What the system's permission prompt answers. */
+  answer?: "granted" | "denied";
+  /** The token Apple or Google hands over. */
+  token?: string;
+  /** Android: built with Firebase's google-services.json. */
+  firebase?: boolean;
+  /** What the app saved the last time it registered for notifications. */
+  saved?: { token: string; role: "kid" | "admin" };
+}
+
+/** A plugin call the page made, as the fake app saw it. */
+export interface AppCall {
+  plugin: string;
+  method: string;
+  options: Record<string, unknown> | undefined;
+}
+
+/**
+ * Stands in for the native side of the Android or iOS app: the bridge
+ * Capacitor adds to the page, with the plugins the website uses. The page
+ * then believes it runs inside the app. `appCalls()` lists what it asked
+ * for, and `emitAppEvent()` plays an event from the system.
+ */
+export async function fakeApp(page: Page, options: FakeApp = {}) {
+  await page.addInitScript(
+    ({ platform, user, permission, answer, token, firebase, saved }) => {
+      try {
+        if (user && localStorage.getItem("appUser") === null) {
+          localStorage.setItem("appUser", user);
+        }
+        if (saved && localStorage.getItem("pushAppToken") === null) {
+          localStorage.setItem("pushAppToken", saved.token);
+          localStorage.setItem("pushRole", saved.role);
+        }
+      } catch {
+        // about:blank has no storage.
+      }
+
+      const methods = (promises: string[]) => [
+        ...promises.map((name) => ({ name, rtype: "promise" })),
+        { name: "addListener", rtype: "callback" },
+        { name: "removeListener", rtype: "promise" },
+      ];
+      const calls: {
+        plugin: string;
+        method: string;
+        options: unknown;
+      }[] = [];
+      const listeners = new Map<
+        string,
+        { plugin: string; event: string; callback: (data: unknown) => void }
+      >();
+      let nextId = 1;
+      let current = permission;
+      const emit = (plugin: string, event: string, data: unknown) => {
+        for (const listener of listeners.values()) {
+          if (listener.plugin === plugin && listener.event === event) {
+            listener.callback(data);
+          }
+        }
+      };
+      const answers: Record<string, (options: unknown) => unknown> = {
+        "PushNotifications.checkPermissions": () => ({ receive: current }),
+        "PushNotifications.requestPermissions": () => {
+          if (current === "prompt") current = answer;
+          return { receive: current };
+        },
+        "PushNotifications.register": () => {
+          setTimeout(() => emit("PushNotifications", "registration", { value: token }), 50);
+          return undefined;
+        },
+        "NativePush.isAvailable": () => ({ available: firebase }),
+        "PushNotifications.removeListener": (options) => {
+          listeners.delete((options as { callbackId: string }).callbackId);
+          return undefined;
+        },
+        "App.removeListener": (options) => {
+          listeners.delete((options as { callbackId: string }).callbackId);
+          return undefined;
+        },
+      };
+
+      const win = globalThis as Record<string, unknown>;
+      if (platform === "android") {
+        win.androidBridge = { postMessage: () => {} };
+      } else {
+        win.webkit = { messageHandlers: { bridge: { postMessage: () => {} } } };
+      }
+      win.__app = {
+        calls,
+        emit,
+        listening: () => [...listeners.values()].map((l) => `${l.plugin}.${l.event}`),
+      };
+      win.Capacitor = {
+        PluginHeaders: [
+          {
+            name: "PushNotifications",
+            methods: methods([
+              "checkPermissions",
+              "requestPermissions",
+              "register",
+              "unregister",
+              "createChannel",
+              "removeAllDeliveredNotifications",
+            ]),
+          },
+          { name: "App", methods: methods(["exitApp", "getInfo", "getState"]) },
+          { name: "SplashScreen", methods: methods(["show", "hide"]) },
+          ...(platform === "android"
+            ? [{ name: "NativePush", methods: methods(["isAvailable"]) }]
+            : []),
+        ],
+        nativePromise: async (plugin: string, method: string, options: unknown) => {
+          calls.push({ plugin, method, options });
+          const reply = answers[`${plugin}.${method}`];
+          return reply ? reply(options) : undefined;
+        },
+        nativeCallback: (
+          plugin: string,
+          method: string,
+          options: { eventName: string },
+          callback: (data: unknown) => void,
+        ) => {
+          calls.push({ plugin, method, options });
+          const id = String(nextId++);
+          listeners.set(id, { plugin, event: options.eventName, callback });
+          return id;
+        },
+      };
+    },
+    {
+      platform: options.platform ?? "android",
+      user: options.user === undefined ? "kid" : options.user,
+      permission: options.permission ?? "prompt",
+      answer: options.answer ?? "granted",
+      token: options.token ?? "app-token-1",
+      firebase: options.firebase ?? true,
+      saved: options.saved ?? null,
+    },
+  );
+}
+
+/** The plugin calls the page made, oldest first. */
+export async function appCalls(page: Page): Promise<AppCall[]> {
+  return page.evaluate(
+    () => (globalThis as unknown as { __app: { calls: AppCall[] } }).__app.calls,
+  );
+}
+
+/** Plays an event from the system, such as a tapped notification. */
+export async function emitAppEvent(
+  page: Page,
+  plugin: string,
+  event: string,
+  data: unknown,
+) {
+  await page.evaluate(
+    ([plugin, event, data]) =>
+      (
+        globalThis as unknown as {
+          __app: { emit: (plugin: string, event: string, data: unknown) => void };
+        }
+      ).__app.emit(plugin as string, event as string, data),
+    [plugin, event, data] as const,
+  );
+}
+
+/** The system events the page listens to, as "Plugin.event". */
+export async function appListeners(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    (globalThis as unknown as { __app: { listening: () => string[] } }).__app.listening(),
+  );
 }

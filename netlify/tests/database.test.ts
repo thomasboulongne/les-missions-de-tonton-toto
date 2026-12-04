@@ -1,13 +1,16 @@
 /**
- * The functions against a real Postgres database, with web-push mocked.
+ * The functions against a real Postgres database, with web-push, Apple's
+ * push service and Firebase mocked.
  *
  * Runs when TEST_DATABASE_URL points at a scratch database (CI starts a
  * Postgres service for it); skipped otherwise. Every table in that database
  * is dropped and recreated.
  */
+import { generateKeyPairSync } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   afterAll,
+  afterEach,
   beforeAll,
   beforeEach,
   describe,
@@ -15,16 +18,39 @@ import {
   it,
   vi,
 } from "vitest";
+import type { ApnsEnvironment, ApnsOutcome } from "../lib/apns";
 import { createSessionToken, SESSION_COOKIE } from "../lib/auth";
+import type { FcmOutcome } from "../lib/fcm";
+import type { PushMessage } from "../lib/push";
 import { closePool, query, TEST_DATABASE_URL } from "./pg-sql";
 import missions from "../functions/missions";
 import submissions from "../functions/submissions";
 import pushSubscriptions from "../functions/push-subscriptions";
+import pushConfig from "../functions/push-config";
 
-const { sendNotification } = vi.hoisted(() => ({ sendNotification: vi.fn() }));
+const { sendNotification, apnsSend, fcmSend } = vi.hoisted(() => ({
+  sendNotification: vi.fn(),
+  apnsSend: vi.fn(),
+  fcmSend: vi.fn(),
+}));
 
 vi.mock("web-push", () => ({
   default: { setVapidDetails: vi.fn(), sendNotification },
+}));
+
+// Apple and Google: only the sending is replaced, the settings are read
+// from the environment as in production.
+vi.mock("../lib/apns", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/apns")>()),
+  ApnsClient: class {
+    send = apnsSend;
+    close() {}
+  },
+}));
+
+vi.mock("../lib/fcm", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../lib/fcm")>()),
+  sendFcm: fcmSend,
 }));
 
 vi.mock("@neondatabase/serverless", async () => {
@@ -138,6 +164,82 @@ async function subscribeDevices() {
   expect((await subscribe(thomasDevice, "admin")).status).toBe(201);
 }
 
+// The apps' tokens: hex from Apple, letters, digits and separators from
+// Firebase.
+const kidIphone = { platform: "ios", token: "a1b2".repeat(16) };
+const thomasAndroid = { platform: "android", token: "fcm-thomas:APA91b_x-1.2" };
+
+/** Registers an app the way it does, as `role` with that login. */
+async function registerApp(
+  app: { platform: string; token: string; previous_token?: string },
+  role: "admin" | "kid" | null,
+  login: "admin" | "kid" | null = role,
+) {
+  return call(pushSubscriptions, "push-subscriptions", "POST", login, {
+    ...app,
+    ...(role ? { role } : {}),
+  });
+}
+
+async function appTokens() {
+  return query(
+    "SELECT token, platform, role, apns_environment FROM native_push_tokens ORDER BY id",
+  );
+}
+
+/** The notifications sent to Apple, oldest first. */
+function applePushes() {
+  return apnsSend.mock.calls.map(([token, message, environment]) => ({
+    token: token as string,
+    title: (message as PushMessage).title,
+    environment: environment as ApnsEnvironment,
+  }));
+}
+
+/** The notifications sent to Firebase, oldest first. */
+function googlePushes() {
+  return fcmSend.mock.calls.map(([, token, message]) => ({
+    token: token as string,
+    title: (message as PushMessage).title,
+    url: (message as PushMessage).url,
+  }));
+}
+
+const appKeys = {
+  apple: generateKeyPairSync("ec", { namedCurve: "P-256" })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString(),
+  google: generateKeyPairSync("rsa", { modulusLength: 2048 })
+    .privateKey.export({ type: "pkcs8", format: "pem" })
+    .toString(),
+};
+
+/** Apple's and Google's settings, as Thomas sets them on Netlify. */
+function configureApps() {
+  Object.assign(process.env, {
+    APNS_KEY_ID: "ABC123DEFG",
+    APNS_TEAM_ID: "TEAM123456",
+    APNS_PRIVATE_KEY: appKeys.apple,
+    FIREBASE_SERVICE_ACCOUNT: JSON.stringify({
+      type: "service_account",
+      project_id: "tonton-toto",
+      client_email: "push@tonton-toto.iam.gserviceaccount.com",
+      private_key: appKeys.google,
+    }),
+  });
+}
+
+function unconfigureApps() {
+  for (const name of [
+    "APNS_KEY_ID",
+    "APNS_TEAM_ID",
+    "APNS_PRIVATE_KEY",
+    "FIREBASE_SERVICE_ACCOUNT",
+  ]) {
+    delete process.env[name];
+  }
+}
+
 /** Runs `test` without ADMIN_PASSWORD and FAMILY_CODE, as Thomas uses the app. */
 async function withoutCodes(test: () => Promise<void>) {
   delete process.env.ADMIN_PASSWORD;
@@ -162,7 +264,7 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
       VAPID_SUBJECT: "mailto:tonton@example.com",
     });
     await query(
-      "DROP TABLE IF EXISTS push_subscriptions, submissions, missions CASCADE",
+      "DROP TABLE IF EXISTS native_push_tokens, push_subscriptions, submissions, missions CASCADE",
     );
     // The push_subscriptions table as production has it, before devices
     // had a role, with the nephew's tablet already subscribed.
@@ -182,6 +284,8 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     await query(
       readFileSync(new URL("../../db/schema.sql", import.meta.url), "utf8"),
     );
+    // Production's database also predates the apps.
+    await query("DROP TABLE native_push_tokens");
   });
 
   afterAll(async () => {
@@ -192,9 +296,13 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
   beforeEach(() => {
     sendNotification.mockReset();
     sendNotification.mockResolvedValue({ statusCode: 201 });
+    apnsSend.mockReset();
+    apnsSend.mockResolvedValue("sent" satisfies ApnsOutcome);
+    fcmSend.mockReset();
+    fcmSend.mockResolvedValue("sent" satisfies FcmOutcome);
   });
 
-  it("adds the role column to an existing database, keeping devices as the nephew's", async () => {
+  it("brings an existing database up to date, keeping devices as the nephew's", async () => {
     const { status, body } = await call(
       pushSubscriptions,
       "push-subscriptions",
@@ -203,12 +311,20 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     );
     expect(status).toBe(200);
     expect(body).toEqual({ kid: 1, admin: 0 });
+    // The table for the apps was created on the way.
+    expect(await appTokens()).toEqual([]);
   });
 
   describe("", () => {
+    beforeAll(async () => {
+      // When the test above is filtered out: let the functions create the
+      // apps' table before it is truncated.
+      await call(pushSubscriptions, "push-subscriptions", "GET", "admin");
+    });
+
     beforeEach(async () => {
       await query(
-        "TRUNCATE push_subscriptions, submissions, missions RESTART IDENTITY CASCADE",
+        "TRUNCATE native_push_tokens, push_subscriptions, submissions, missions RESTART IDENTITY CASCADE",
       );
     });
 
@@ -557,6 +673,205 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
         hint1: null,
       });
       expect(cleared.body.hint1).toBeNull();
+    });
+    describe("the Android and iOS apps", () => {
+      beforeEach(configureApps);
+      afterEach(unconfigureApps);
+
+      it("stores each app with the role it asks for", async () => {
+        expect(await registerApp(kidIphone, "kid")).toMatchObject({
+          status: 201,
+          body: { role: "kid" },
+        });
+        expect(await registerApp(thomasAndroid, "admin")).toMatchObject({
+          status: 201,
+          body: { role: "admin" },
+        });
+        await subscribe(kidDevice, "kid");
+        expect(await devices()).toEqual({ kid: 2, admin: 1 });
+
+        // The apps register again at each launch, without a role.
+        expect((await registerApp(kidIphone, null, "kid")).body.role).toBe("kid");
+        expect(await appTokens()).toEqual([
+          { token: kidIphone.token, platform: "ios", role: "kid", apns_environment: null },
+          {
+            token: thomasAndroid.token,
+            platform: "android",
+            role: "admin",
+            apns_environment: null,
+          },
+        ]);
+
+        const off = await call(pushSubscriptions, "push-subscriptions", "DELETE", "kid", {
+          token: kidIphone.token,
+        });
+        expect(off.status).toBe(200);
+        expect(await devices()).toEqual({ kid: 1, admin: 1 });
+      });
+
+      it("keeps the role of a token the app renewed", () =>
+        withoutCodes(async () => {
+          await registerApp(thomasAndroid, "admin", null);
+
+          const renewed = await registerApp(
+            {
+              platform: "android",
+              token: "fcm-thomas:renewed",
+              previous_token: thomasAndroid.token,
+            },
+            null,
+            null,
+          );
+
+          expect(renewed).toMatchObject({ status: 201, body: { role: "admin" } });
+          expect(await appTokens()).toEqual([
+            {
+              token: "fcm-thomas:renewed",
+              platform: "android",
+              role: "admin",
+              apns_environment: null,
+            },
+          ]);
+        }));
+
+      it("refuses what is not a token, and Thomas's notifications for the nephew's login", async () => {
+        expect((await registerApp({ platform: "ios", token: "<b>x</b>" }, "kid")).status).toBe(
+          400,
+        );
+        expect((await registerApp({ platform: "windows", token: "abc" }, "kid")).status).toBe(
+          400,
+        );
+        expect((await registerApp(thomasAndroid, "admin", "kid")).status).toBe(401);
+        expect(await appTokens()).toEqual([]);
+      });
+
+      it("notifies the apps through Apple and Google", async () => {
+        const missionId = await addMission("Le Robot Danseur", "2026-01-01");
+        await registerApp(kidIphone, "kid");
+        await registerApp(thomasAndroid, "admin");
+        await subscribe(kidDevice, "kid");
+
+        const sent = await call(submissions, "submissions", "POST", "kid", {
+          mission_id: missionId,
+          what_happened: "Il danse !",
+        });
+        expect(sent.status).toBe(201);
+        expect(googlePushes()).toEqual([
+          {
+            token: thomasAndroid.token,
+            title: "📬 Nouvelle mission à valider",
+            url: "/admin",
+          },
+        ]);
+        expect(applePushes()).toEqual([]);
+
+        const reviewed = await call(submissions, "submissions", "PATCH", "admin", {
+          id: sent.body.id,
+          status: "approved",
+        });
+        expect(reviewed.body.notification).toEqual({ status: "sent", devices: 2 });
+        expect(applePushes()).toEqual([
+          { token: kidIphone.token, title: "🎉 Mission validée !", environment: "production" },
+        ]);
+        expect(pushes().map((push) => push.endpoint)).toEqual([kidDevice.endpoint]);
+        expect((await appTokens())[0].apns_environment).toBe("production");
+      });
+
+      it("remembers that an app installed from Xcode uses Apple's sandbox", async () => {
+        await registerApp(kidIphone, "kid");
+        apnsSend.mockImplementation(
+          async (_token: string, _message: PushMessage, environment: ApnsEnvironment) =>
+            environment === "sandbox" ? "sent" : "wrong-environment",
+        );
+        const missionId = await addMission("Mission 1", "2026-01-01");
+
+        for (const id of [await addSubmission(missionId), await addSubmission(missionId)]) {
+          const { body } = await call(submissions, "submissions", "PATCH", "admin", {
+            id,
+            status: "needs_work",
+          });
+          expect(body.notification).toEqual({ status: "sent", devices: 1 });
+        }
+
+        // Production first, then straight to the sandbox.
+        expect(applePushes().map((push) => push.environment)).toEqual([
+          "production",
+          "sandbox",
+          "sandbox",
+        ]);
+        expect((await appTokens())[0].apns_environment).toBe("sandbox");
+      });
+
+      it("forgets apps that were removed or turned notifications off", async () => {
+        const stranger = { platform: "ios", token: "c3d4".repeat(16) };
+        await registerApp(kidIphone, "kid");
+        await registerApp(stranger, "kid");
+        await registerApp({ platform: "android", token: "fcm-kid-tablet" }, "kid");
+        apnsSend.mockImplementation(async (token: string) =>
+          // A token neither of Apple's environments knows is no good either.
+          token === kidIphone.token ? "gone" : "wrong-environment",
+        );
+        fcmSend.mockResolvedValue("gone");
+        const missionId = await addMission("Mission 1", "2026-01-01");
+        const id = await addSubmission(missionId);
+
+        const { body } = await call(submissions, "submissions", "PATCH", "admin", {
+          id,
+          status: "approved",
+        });
+
+        expect(body.notification).toEqual({ status: "no-devices", devices: 0 });
+        expect(await appTokens()).toEqual([]);
+      });
+
+      it("keeps the apps when Apple or Google fail, or are no longer set up", async () => {
+        await registerApp(kidIphone, "kid");
+        await registerApp({ platform: "android", token: "fcm-kid-tablet" }, "kid");
+        apnsSend.mockResolvedValue("failed");
+        delete process.env.FIREBASE_SERVICE_ACCOUNT;
+        const missionId = await addMission("Mission 1", "2026-01-01");
+        const id = await addSubmission(missionId);
+
+        const { status, body } = await call(submissions, "submissions", "PATCH", "admin", {
+          id,
+          status: "approved",
+        });
+
+        expect(status).toBe(200);
+        expect(body.notification).toEqual({ status: "failed", devices: 0 });
+        expect(fcmSend).not.toHaveBeenCalled();
+        expect(await appTokens()).toHaveLength(2);
+      });
+
+      it("notifies the apps without the web push keys", async () => {
+        const privateKey = process.env.VAPID_PRIVATE_KEY;
+        delete process.env.VAPID_PRIVATE_KEY;
+        try {
+          await registerApp(kidIphone, "kid");
+          await subscribe(kidDevice, "kid");
+          const missionId = await addMission("Mission 1", "2026-01-01");
+          const id = await addSubmission(missionId);
+
+          const { body } = await call(submissions, "submissions", "PATCH", "admin", {
+            id,
+            status: "approved",
+          });
+
+          expect(body.notification).toEqual({ status: "sent", devices: 1 });
+          expect(sendNotification).not.toHaveBeenCalled();
+        } finally {
+          process.env.VAPID_PRIVATE_KEY = privateKey;
+        }
+      });
+
+      it("tells the apps which push services are set up", async () => {
+        const services = async () =>
+          (await pushConfig(new Request("https://example.com/.netlify/functions/push-config")))
+            .json();
+        expect(await services()).toEqual({ web: true, ios: true, android: true });
+        unconfigureApps();
+        expect(await services()).toEqual({ web: true, ios: false, android: false });
+      });
     });
   });
 });

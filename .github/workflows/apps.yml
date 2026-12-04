@@ -1,0 +1,136 @@
+name: Apps
+
+# Builds the Android and iOS apps (capacitor.config.ts, android/, ios/).
+# They load the deployed website, so a change to the site alone doesn't need
+# a new build: this only runs when the apps themselves change.
+#
+# Each run keeps the Android app it built under "Artifacts", ready to
+# install on a phone. See docs/applications-mobiles.md.
+
+on:
+  pull_request:
+    paths:
+      - android/**
+      - ios/**
+      - native/**
+      - capacitor.config.ts
+      - package.json
+      - package-lock.json
+      - .github/workflows/apps.yml
+  push:
+    branches: [main]
+    paths:
+      - android/**
+      - ios/**
+      - native/**
+      - capacitor.config.ts
+      - package.json
+      - package-lock.json
+      - .github/workflows/apps.yml
+  workflow_dispatch:
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Optional secrets (see docs/applications-mobiles.md).
+      GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+    steps:
+      - uses: actions/checkout@v6
+
+      # The Capacitor CLI needs Node 24 (the website builds with .nvmrc's).
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle
+            android/gradle/wrapper/gradle-wrapper.properties
+
+      - run: npm ci
+
+      # Without it the app works, but can't receive notifications.
+      - name: Add Firebase's google-services.json
+        if: env.GOOGLE_SERVICES_JSON != ''
+        run: printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+
+      - name: Copy the offline page and configuration into the project
+        run: npx cap sync android
+
+      - name: Build the debug app
+        working-directory: android
+        run: ./gradlew assembleDebug -PappVersionCode=${{ github.run_number }} --no-daemon
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tonton-toto-android-debug
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 14
+
+      # Signed with Thomas's upload key, so each new version installs over
+      # the previous one. Not on pull requests: they don't get to use the key.
+      - name: Build the signed app (APK to install, AAB for Google Play)
+        if: github.event_name != 'pull_request' && env.ANDROID_KEYSTORE_BASE64 != ''
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/upload-key.jks"
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_FILE"
+          ./gradlew assembleRelease bundleRelease \
+            -PappVersionCode=${{ github.run_number }} \
+            -PappVersionName=1.0.${{ github.run_number }} \
+            --no-daemon
+          rm "$ANDROID_KEYSTORE_FILE"
+
+      - if: github.event_name != 'pull_request' && env.ANDROID_KEYSTORE_BASE64 != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: tonton-toto-android
+          path: |
+            android/app/build/outputs/apk/release/app-release.apk
+            android/app/build/outputs/bundle/release/app-release.aab
+
+  ios:
+    name: iOS
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Copy the offline page and configuration into the project
+        run: npx cap sync ios
+
+      # Checks that the app compiles. Installing it on a phone goes through
+      # Xcode or TestFlight, with Thomas's Apple developer account.
+      - name: Build for the simulator
+        run: >
+          xcodebuild build
+          -project ios/App/App.xcodeproj
+          -scheme App
+          -configuration Debug
+          -destination 'generic/platform=iOS Simulator'
+          -derivedDataPath "$RUNNER_TEMP/DerivedData"
+          CODE_SIGNING_ALLOWED=NO
