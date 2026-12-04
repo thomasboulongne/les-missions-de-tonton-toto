@@ -25,9 +25,10 @@ Tout le code est prêt et la CI construit les deux apps (workflow « Apps »). I
 
    Sans `google-services.json`, l'app Android fonctionne mais ne propose pas les notifications.
 
-2. **Clé de signature** (une seule fois). Elle permet d'installer chaque nouvelle version par-dessus la précédente :
+2. **Clé de signature** (une seule fois). Elle permet d'installer chaque nouvelle version par-dessus la précédente. À créer hors du dépôt, qui est public (git ignore de toute façon les fichiers `.jks`, `.keystore`, `.p8`, `google-services.json` et les clés de compte de service Firebase) :
 
    ```bash
+   mkdir -p ~/tonton-toto-cles && cd ~/tonton-toto-cles
    keytool -genkeypair -v -keystore tonton-toto.jks -alias tonton-toto \
      -keyalg RSA -keysize 4096 -validity 10000
    base64 -i tonton-toto.jks | pbcopy   # macOS ; sous Linux : base64 -w0 tonton-toto.jks
