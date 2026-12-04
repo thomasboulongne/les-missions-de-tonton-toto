@@ -51,6 +51,11 @@ interface Notice {
   text: string;
 }
 
+function hintsText(count: number): string {
+  if (count === 0) return "💡 Sans indice";
+  return count === 1 ? "💡 1 indice utilisé" : `💡 ${count} indices utilisés`;
+}
+
 export function Admin() {
   const { session, refresh } = useSession();
   const [submissions, setSubmissions] = useState<SubmissionWithMission[]>([]);
@@ -559,6 +564,11 @@ export function Admin() {
                             }
                           )}
                         </Text>
+                        {submission.hints_used !== null && (
+                          <Text as="p" size="2" mt="1">
+                            {hintsText(submission.hints_used)}
+                          </Text>
+                        )}
                       </Box>
                       {getStatusBadge(submission.status)}
                     </Flex>

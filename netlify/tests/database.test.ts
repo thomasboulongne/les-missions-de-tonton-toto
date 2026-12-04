@@ -301,8 +301,8 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     await query(
       "DROP TABLE IF EXISTS native_push_tokens, push_subscriptions, submissions, missions CASCADE",
     );
-    // The missions table as production has it, before missions had an
-    // order and drafts.
+    // The missions and submissions tables as production has them, before
+    // missions had an order and drafts, and submissions their hints.
     await query(`
       CREATE TABLE missions (
         id SERIAL PRIMARY KEY,
@@ -317,6 +317,21 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
         hint1 TEXT,
         hint2 TEXT,
         created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      )
+    `);
+    await query(`
+      CREATE TABLE submissions (
+        id SERIAL PRIMARY KEY,
+        mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+        what_happened TEXT NOT NULL,
+        what_was_hard TEXT,
+        media_url TEXT,
+        media_url_2 TEXT,
+        submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        reviewed BOOLEAN DEFAULT FALSE,
+        review_notes TEXT,
+        status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'needs_work')),
+        reviewed_at TIMESTAMP WITH TIME ZONE
       )
     `);
     // The push_subscriptions table as production has it, before devices
@@ -518,6 +533,28 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
           tag: `submission-${body.id}`,
         },
       ]);
+    });
+
+    it("remembers how many hints the nephew opened", async () => {
+      const missionId = await addMission("Mission 1", "2026-01-01");
+      const send = (hints: Record<string, unknown>) =>
+        call(submissions, "submissions", "POST", "kid", {
+          mission_id: missionId,
+          what_happened: "Ça roule",
+          ...hints,
+        });
+
+      const withHints = await send({ hints_used: 2 });
+      expect(withHints.body.hints_used).toBe(2);
+      expect((await send({})).body.hints_used).toBeNull();
+      expect((await send({ hints_used: 3 })).status).toBe(400);
+
+      // Thomas gets it with the submissions.
+      const { body } = await call(submissions, "submissions", "GET", "admin");
+      const listed = (body as unknown as Body[]).find(
+        (submission) => submission.id === withHints.body.id,
+      );
+      expect(listed?.hints_used).toBe(2);
     });
 
     it("refuses a submission for a mission that does not exist", async () => {
@@ -812,6 +849,28 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
       });
       expect(again.body.notification).toBeNull();
       expect(pushes()).toHaveLength(1);
+    });
+
+    it("shows the nephew how far he is without spoiling what comes next", async () => {
+      const done = (await postMission({ title: "Finie" })).id;
+      const current = (await postMission({ title: "En cours" })).id;
+      await postMission({ title: "Secrète", is_draft: true });
+      const later = (await postMission({ title: "Plus tard" })).id;
+      await addSubmission(done, "approved");
+      await addSubmission(current, "needs_work");
+
+      const { status, body } = await call(
+        missions,
+        "missions?progress=true",
+        "GET",
+        "kid",
+      );
+      expect(status).toBe(200);
+      expect(body).toEqual([
+        { id: done, state: "done", title: "Finie" },
+        { id: current, state: "current", title: "En cours" },
+        { id: later, state: "upcoming", title: null },
+      ]);
     });
 
     it("puts the missions in the order Thomas chooses", async () => {

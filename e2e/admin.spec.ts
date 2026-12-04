@@ -20,6 +20,7 @@ test("submissions waiting for a review come first, with a filter for all", async
         status: "pending",
         reviewed: false,
         reviewed_at: null,
+        hints_used: 2,
       }),
     ],
   });
@@ -27,6 +28,7 @@ test("submissions waiting for a review come first, with a filter for all", async
   await page.goto("/admin");
   const titles = page.getByRole("heading", { name: /^Mission (à valider|validée)$/ });
   await expect(titles).toHaveText(["Mission à valider"], VISIBLE);
+  await expect(page.getByText("💡 2 indices utilisés")).toBeVisible();
 
   await page.getByRole("radio", { name: /Toutes \(2\)/ }).click();
   await expect(titles).toHaveText(["Mission à valider", "Mission validée"]);

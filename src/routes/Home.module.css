@@ -49,6 +49,10 @@
   opacity: 0;
 }
 
+.progressWrapper {
+  opacity: 0;
+}
+
 .emptyState {
   display: flex;
   flex-direction: column;

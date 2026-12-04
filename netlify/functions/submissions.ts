@@ -3,6 +3,7 @@ import { db } from "../lib/db";
 import { authorize } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
 import { currentMission } from "../lib/missions";
+import { ensureSchema } from "../lib/schema";
 import {
   newSubmissionMessage,
   notify,
@@ -11,6 +12,7 @@ import {
 } from "../lib/push";
 import {
   oneOf,
+  optionalCount,
   optionalMediaUrl,
   optionalString,
   requireId,
@@ -29,6 +31,7 @@ export default async (req: Request, context?: Context) =>
     if (denied) return denied;
 
     const sql = db();
+    await ensureSchema(sql);
     const url = new URL(req.url);
 
     if (req.method === "GET") {
@@ -97,10 +100,12 @@ export default async (req: Request, context?: Context) =>
       );
       const mediaUrl = optionalMediaUrl(body.media_url, "media_url");
       const mediaUrl2 = optionalMediaUrl(body.media_url_2, "media_url_2");
+      // How many of the mission's two hints he opened before sending.
+      const hintsUsed = optionalCount(body.hints_used, "hints_used", 2);
 
       const result = await sql`
-        INSERT INTO submissions (mission_id, what_happened, what_was_hard, media_url, media_url_2, status)
-        VALUES (${missionId}, ${whatHappened}, ${whatWasHard}, ${mediaUrl}, ${mediaUrl2}, 'pending')
+        INSERT INTO submissions (mission_id, what_happened, what_was_hard, media_url, media_url_2, status, hints_used)
+        VALUES (${missionId}, ${whatHappened}, ${whatWasHard}, ${mediaUrl}, ${mediaUrl2}, 'pending', ${hintsUsed})
         RETURNING *, (SELECT title FROM missions WHERE id = submissions.mission_id) AS mission_title
       `;
       const submission = result[0];
