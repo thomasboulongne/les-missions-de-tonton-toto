@@ -1,10 +1,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import {
-  adminSession,
   fakePush,
   mission,
   mockApi,
+  openSession,
   review,
+  savedDevice,
   withoutPush,
 } from "./fixtures";
 
@@ -21,11 +22,12 @@ const waitingForReview = review({
 
 /** Records the devices the app registers with the server. */
 async function recordSubscriptions(page: Page) {
-  const saved: unknown[] = [];
+  const saved: { role?: string }[] = [];
   await page.route("**/.netlify/functions/push-subscriptions", (route) => {
     if (route.request().method() === "POST") {
-      saved.push(route.request().postDataJSON());
-      return route.fulfill({ status: 201, json: { success: true } });
+      const body = route.request().postDataJSON();
+      saved.push(body);
+      return route.fulfill({ status: 201, json: savedDevice(body) });
     }
     return route.fallback();
   });
@@ -51,6 +53,7 @@ test.describe("the nephew", () => {
       {
         endpoint: "https://push.example/this-device",
         keys: { p256dh: "p256dh-key", auth: "auth-secret" },
+        role: "kid",
       },
     ]);
   });
@@ -85,7 +88,7 @@ test.describe("the nephew", () => {
     ).toBeVisible();
     await page.getByRole("button", { name: "Oui !" }).click();
     await expect(page.getByText("C'est noté, tu seras prévenu !")).toBeVisible();
-    expect(saved).toHaveLength(1);
+    expect(saved.map((device) => device.role)).toEqual(["kid"]);
 
     // The dialog closes on its own, showing the waiting screen.
     await expect(page.getByRole("dialog")).toBeHidden(VISIBLE);
@@ -163,7 +166,7 @@ test.describe("Thomas", () => {
   }) => {
     await fakePush(page);
     await mockApi(page, {
-      session: adminSession,
+      session: openSession,
       pushDevices: { kid: 1, admin: 0 },
     });
     const saved = await recordSubscriptions(page);
@@ -179,12 +182,69 @@ test.describe("Thomas", () => {
     await expect(
       page.getByText("Cet appareil reçoit une notification à chaque mission envoyée."),
     ).toBeVisible();
-    expect(saved).toHaveLength(1);
+    // Nobody logs in, so the device says it is Thomas's.
+    expect(saved.map((device) => device.role)).toEqual(["admin"]);
+  });
+
+  test("keeps his notifications when he opens his nephew's page", async ({
+    page,
+  }) => {
+    await fakePush(page, {
+      permission: "granted",
+      subscribed: true,
+      savedRole: "admin",
+    });
+    await mockApi(page, {
+      session: openSession,
+      current: mission,
+      submissions: [waitingForReview],
+    });
+    const saved = await recordSubscriptions(page);
+
+    await page.goto("/");
+    await expect(page.getByTestId("pending-review")).toBeVisible(VISIBLE);
+    // The app re-registers the device as Thomas's, and doesn't offer to
+    // switch it to his nephew's notifications.
+    await expect.poll(() => saved.map((device) => device.role)).toEqual([
+      "admin",
+    ]);
+    await expect(page.getByTestId("notification-toggle")).toHaveCount(0);
+
+    await page.goto("/admin");
+    await expect(page.getByTestId("notification-toggle")).toHaveAttribute(
+      "data-state",
+      "on",
+      VISIBLE,
+    );
+  });
+
+  test("can switch his nephew's device to his own notifications", async ({
+    page,
+  }) => {
+    // A device registered before it remembered whose it is: the nephew's.
+    await fakePush(page, { permission: "granted", subscribed: true });
+    await mockApi(page, { session: openSession });
+    const saved = await recordSubscriptions(page);
+
+    await page.goto("/admin");
+    const toggle = page.getByTestId("notification-toggle");
+    await expect(toggle).toContainText(
+      "Cet appareil reçoit les notifications de ton neveu.",
+      VISIBLE,
+    );
+    await page
+      .getByRole("button", { name: /Me prévenir quand mon neveu envoie/ })
+      .click();
+
+    await expect(toggle).toContainText(
+      "Cet appareil reçoit une notification à chaque mission envoyée.",
+    );
+    expect(saved.at(-1)?.role).toBe("admin");
   });
 
   test("learns that notifications need the VAPID keys", async ({ page }) => {
     await fakePush(page);
-    await mockApi(page, { session: adminSession, vapidKey: null });
+    await mockApi(page, { session: openSession, vapidKey: null });
 
     await page.goto("/admin");
     await expect(page.getByTestId("notification-toggle")).toContainText(
@@ -195,7 +255,7 @@ test.describe("Thomas", () => {
 
   test("sees that his nephew was told about the review", async ({ page }) => {
     const submission = review({ status: "pending", review_notes: "Déjà écrit" });
-    await mockApi(page, { session: adminSession, submissions: [submission] });
+    await mockApi(page, { session: openSession, submissions: [submission] });
     let patch: Record<string, unknown> | null = null;
     await page.route("**/.netlify/functions/submissions", (route) => {
       if (route.request().method() === "PATCH") {

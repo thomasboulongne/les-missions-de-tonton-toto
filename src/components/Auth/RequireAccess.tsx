@@ -1,13 +1,6 @@
 import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import {
-  Box,
-  Button,
-  Callout,
-  Heading,
-  Text,
-  TextField,
-} from "@radix-ui/themes";
+import { Box, Button, Heading, Text, TextField } from "@radix-ui/themes";
 import { Link } from "react-router-dom";
 import { ApiError } from "../../lib/api";
 import { canAccess, loginAsAdmin, loginWithFamilyCode } from "../../lib/auth";
@@ -23,7 +16,12 @@ interface RequireAccessProps {
 export function RequireAccess({ access, children }: RequireAccessProps) {
   const { session } = useSession();
   if (canAccess(session, access)) return <>{children}</>;
-  return access === "admin" ? <AdminLogin /> : <FamilyCodeLogin />;
+  // Without an admin password, admin only asks for the family code.
+  return access === "admin" && session.adminConfigured ? (
+    <AdminLogin />
+  ) : (
+    <FamilyCodeLogin />
+  );
 }
 
 function loginErrorMessage(error: unknown, wrong: string): string {
@@ -93,7 +91,7 @@ function FamilyCodeLogin() {
 }
 
 function AdminLogin() {
-  const { session, refresh } = useSession();
+  const { refresh } = useSession();
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -117,37 +115,25 @@ function AdminLogin() {
         <Heading size="6" className={styles.title}>
           🔧 Administration
         </Heading>
-        {session.adminConfigured ? (
-          <>
-            <TextField.Root
-              size="3"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Mot de passe"
-              autoFocus
-              autoComplete="current-password"
-              aria-label="Mot de passe"
-              className={styles.input}
-            />
-            {error && (
-              <Text color="red" size="2" role="alert">
-                {error}
-              </Text>
-            )}
-            <Button size="3" type="submit" disabled={!password || submitting}>
-              {submitting ? "Connexion..." : "Se connecter"}
-            </Button>
-          </>
-        ) : (
-          <Callout.Root color="orange">
-            <Callout.Text>
-              Le mot de passe admin n'est pas configuré. Ajoute la variable
-              d'environnement <code>ADMIN_PASSWORD</code> dans Netlify, puis
-              redéploie le site.
-            </Callout.Text>
-          </Callout.Root>
+        <TextField.Root
+          size="3"
+          type="password"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          placeholder="Mot de passe"
+          autoFocus
+          autoComplete="current-password"
+          aria-label="Mot de passe"
+          className={styles.input}
+        />
+        {error && (
+          <Text color="red" size="2" role="alert">
+            {error}
+          </Text>
         )}
+        <Button size="3" type="submit" disabled={!password || submitting}>
+          {submitting ? "Connexion..." : "Se connecter"}
+        </Button>
         <Link to="/" className={styles.backLink}>
           ← Retour à la mission en cours
         </Link>

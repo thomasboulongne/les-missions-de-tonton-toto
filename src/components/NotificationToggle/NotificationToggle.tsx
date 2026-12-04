@@ -5,6 +5,7 @@ import {
   enablePush,
   getPushState,
   PUSH_STATE_EVENT,
+  type PushRole,
   type PushState,
 } from "../../lib/pushNotifications";
 import styles from "./NotificationToggle.module.css";
@@ -13,7 +14,13 @@ type Variant = "kid-review" | "kid-mission" | "admin";
 
 const COPY: Record<
   Variant,
-  { on: string; enable: string; unavailable?: string; unsupported?: string }
+  {
+    on: string;
+    enable: string;
+    unavailable?: string;
+    unsupported?: string;
+    "other-role"?: string;
+  }
 > = {
   "kid-review": {
     on: "🔔 Tu recevras une notification dès que Tonton Toto aura répondu !",
@@ -29,6 +36,8 @@ const COPY: Record<
     unavailable:
       "Les notifications ne sont pas configurées : ajoute VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY et VAPID_SUBJECT dans Netlify (voir le README).",
     unsupported: "Ce navigateur ne peut pas recevoir de notifications.",
+    "other-role":
+      "📱 Cet appareil reçoit les notifications de ton neveu. Avec le bouton ci-dessous, il recevra les tiennes à la place.",
   },
 };
 
@@ -55,13 +64,13 @@ export function NotificationToggle({ variant }: { variant: Variant }) {
   const [state, setState] = useState<PushState | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
-  const who = variant === "admin" ? "admin" : "kid";
+  const who: PushRole = variant === "admin" ? "admin" : "kid";
   const copy = COPY[variant];
 
   useEffect(() => {
     let active = true;
     const refresh = () => {
-      getPushState().then(
+      getPushState(who).then(
         (next) => active && setState(next),
         () => active && setState("unsupported"),
       );
@@ -72,13 +81,13 @@ export function NotificationToggle({ variant }: { variant: Variant }) {
       active = false;
       window.removeEventListener(PUSH_STATE_EVENT, refresh);
     };
-  }, []);
+  }, [who]);
 
   const handleEnable = async () => {
     setBusy(true);
     setFailed(false);
     try {
-      setState(await enablePush());
+      setState(await enablePush(who));
     } catch {
       setFailed(true);
     } finally {
@@ -89,11 +98,17 @@ export function NotificationToggle({ variant }: { variant: Variant }) {
   const handleDisable = async () => {
     setBusy(true);
     try {
-      setState(await disablePush());
+      setState(await disablePush(who));
     } finally {
       setBusy(false);
     }
   };
+
+  const enableButton = (
+    <Button size="2" variant="soft" onClick={handleEnable} disabled={busy}>
+      {busy ? "⏳ Un instant..." : copy.enable}
+    </Button>
+  );
 
   let content: ReactNode = null;
   switch (state) {
@@ -116,11 +131,18 @@ export function NotificationToggle({ variant }: { variant: Variant }) {
       );
       break;
     case "off":
-      content = (
-        <Button size="2" variant="soft" onClick={handleEnable} disabled={busy}>
-          {busy ? "⏳ Un instant..." : copy.enable}
-        </Button>
-      );
+      content = enableButton;
+      break;
+    case "other-role":
+      // On the admin card, say whose notifications the device gets before
+      // offering to switch it to Thomas's. The kid pages leave Thomas's
+      // phone alone.
+      content = copy["other-role"] ? (
+        <>
+          <Text size="2">{copy["other-role"]}</Text>
+          {enableButton}
+        </>
+      ) : null;
       break;
     case "ios-install":
       content = <Text size="2">{IOS_TIP[who]}</Text>;

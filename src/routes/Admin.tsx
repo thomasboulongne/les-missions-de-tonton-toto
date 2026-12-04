@@ -208,17 +208,19 @@ export function Admin() {
         <Link to="/" className={styles.backLink}>
           ← Retour à la mission en cours
         </Link>
-        <Button
-          variant="ghost"
-          color="gray"
-          size="1"
-          onClick={async () => {
-            await logout();
-            await refresh();
-          }}
-        >
-          Se déconnecter
-        </Button>
+        {session.role !== null && (
+          <Button
+            variant="ghost"
+            color="gray"
+            size="1"
+            onClick={async () => {
+              await logout();
+              await refresh();
+            }}
+          >
+            Se déconnecter
+          </Button>
+        )}
       </Flex>
 
       <Heading size="7" className={styles.title}>
@@ -238,16 +240,6 @@ export function Admin() {
           </Text>
         )}
       </Card>
-
-      {!session.familyCodeRequired && (
-        <Callout.Root color="orange" mb="4">
-          <Callout.Text>
-            Le côté enfant n'est pas protégé : toute personne qui a le lien
-            peut voir les missions et les vidéos. Ajoute la variable{" "}
-            <code>FAMILY_CODE</code> dans Netlify pour demander un code secret.
-          </Callout.Text>
-        </Callout.Root>
-      )}
 
       {loadError && (
         <Callout.Root color="red" mb="4" role="alert">

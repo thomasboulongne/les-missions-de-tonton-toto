@@ -161,12 +161,19 @@ describe("authorize", () => {
     expect(await authorize(requestWith(), "family")).toBeNull();
   });
 
-  it("nobody is admin when ADMIN_PASSWORD is not set", async () => {
-    const token = createSessionToken(config, "admin");
+  it("admin is as open as the kid side when ADMIN_PASSWORD is not set", async () => {
+    const adminCookie = requestWith("admin");
     delete process.env.ADMIN_PASSWORD;
-    const req = new Request("https://example.com", {
-      headers: { cookie: `${SESSION_COOKIE}=${token}` },
-    });
-    expect((await authorize(req, "admin"))?.status).toBe(401);
+    expect(await authorize(requestWith("kid"), "admin")).toBeNull();
+    expect((await authorize(requestWith(), "admin"))?.status).toBe(401);
+    // An admin cookie from before the password was removed counts for nothing.
+    expect((await authorize(adminCookie, "admin"))?.status).toBe(401);
+  });
+
+  it("everything is open when neither code is set", async () => {
+    delete process.env.ADMIN_PASSWORD;
+    delete process.env.FAMILY_CODE;
+    expect(await authorize(requestWith(), "admin")).toBeNull();
+    expect(await authorize(requestWith(), "family")).toBeNull();
   });
 });

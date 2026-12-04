@@ -86,7 +86,7 @@ export function SubmissionDialog({
     // success screen until it closes.
     onSuccess?.();
 
-    const pushState = await getPushState().catch(() => 'unsupported');
+    const pushState = await getPushState('kid').catch(() => 'unsupported');
     if (pushState === 'off') {
       setPushPrompt('asking');
     } else {
@@ -96,7 +96,7 @@ export function SubmissionDialog({
 
   const handleEnablePush = async () => {
     try {
-      if ((await enablePush()) === 'on') setPushPrompt('enabled');
+      if ((await enablePush('kid')) === 'on') setPushPrompt('enabled');
     } catch {
       // The page behind still offers the button.
     }

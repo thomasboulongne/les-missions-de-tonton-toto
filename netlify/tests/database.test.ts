@@ -47,18 +47,21 @@ interface Body {
   [field: string]: unknown;
 }
 
+/** `role` null: no login at all. */
 async function call(
   handler: Handler,
   path: string,
   method: string,
-  role: "admin" | "kid",
+  role: "admin" | "kid" | null,
   body?: unknown,
 ) {
   const response = await handler(
     new Request(`https://example.com/.netlify/functions/${path}`, {
       method,
       headers: {
-        cookie: `${SESSION_COOKIE}=${createSessionToken(config, role)}`,
+        ...(role
+          ? { cookie: `${SESSION_COOKIE}=${createSessionToken(config, role)}` }
+          : {}),
         ...(body ? { "Content-Type": "application/json" } : {}),
       },
       body: body ? JSON.stringify(body) : undefined,
@@ -113,22 +116,38 @@ async function submission(id: number) {
   return row;
 }
 
+/** Registers a device the way the app does, as `role` with that login. */
+async function subscribe(
+  device: typeof kidDevice,
+  role: "admin" | "kid" | null,
+  login: "admin" | "kid" | null = role,
+) {
+  return call(pushSubscriptions, "push-subscriptions", "POST", login, {
+    ...device,
+    ...(role ? { role } : {}),
+  });
+}
+
+async function devices() {
+  return (await call(pushSubscriptions, "push-subscriptions", "GET", "admin"))
+    .body;
+}
+
 async function subscribeDevices() {
-  expect(
-    (await call(pushSubscriptions, "push-subscriptions", "POST", "kid", kidDevice))
-      .status,
-  ).toBe(201);
-  expect(
-    (
-      await call(
-        pushSubscriptions,
-        "push-subscriptions",
-        "POST",
-        "admin",
-        thomasDevice,
-      )
-    ).status,
-  ).toBe(201);
+  expect((await subscribe(kidDevice, "kid")).status).toBe(201);
+  expect((await subscribe(thomasDevice, "admin")).status).toBe(201);
+}
+
+/** Runs `test` without ADMIN_PASSWORD and FAMILY_CODE, as Thomas uses the app. */
+async function withoutCodes(test: () => Promise<void>) {
+  delete process.env.ADMIN_PASSWORD;
+  delete process.env.FAMILY_CODE;
+  try {
+    await test();
+  } finally {
+    process.env.ADMIN_PASSWORD = config.adminPassword;
+    process.env.FAMILY_CODE = config.familyCode;
+  }
 }
 
 describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
@@ -193,28 +212,100 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
       );
     });
 
-    it("stores each device with the role of its session", async () => {
+    it("stores each device with the role it asks for", async () => {
       await subscribeDevices();
-      expect(
-        (await call(pushSubscriptions, "push-subscriptions", "GET", "admin"))
-          .body,
-      ).toEqual({ kid: 1, admin: 1 });
+      expect(await devices()).toEqual({ kid: 1, admin: 1 });
 
-      // Thomas logs in on the tablet: it now gets his notifications.
-      await call(pushSubscriptions, "push-subscriptions", "POST", "admin", kidDevice);
-      expect(
-        (await call(pushSubscriptions, "push-subscriptions", "GET", "admin"))
-          .body,
-      ).toEqual({ kid: 0, admin: 2 });
+      // Thomas turns his notifications on from the tablet: it now gets his.
+      const { body } = await subscribe(kidDevice, "admin");
+      expect(body.role).toBe("admin");
+      expect(await devices()).toEqual({ kid: 0, admin: 2 });
 
       await call(pushSubscriptions, "push-subscriptions", "DELETE", "admin", {
         endpoint: kidDevice.endpoint,
       });
-      expect(
-        (await call(pushSubscriptions, "push-subscriptions", "GET", "admin"))
-          .body,
-      ).toEqual({ kid: 0, admin: 1 });
+      expect(await devices()).toEqual({ kid: 0, admin: 1 });
     });
+
+    it("keeps a device's role when it registers again without one", async () => {
+      await subscribeDevices();
+
+      // A device that doesn't know its role (its storage was cleared).
+      const again = await subscribe(thomasDevice, null, "kid");
+      expect(again).toMatchObject({ status: 201, body: { role: "admin" } });
+
+      // A new device without a role gets the role of its login.
+      const tablet = { ...kidDevice, endpoint: "https://push.example/new" };
+      expect((await subscribe(tablet, null, "kid")).body.role).toBe("kid");
+      const phone = { ...kidDevice, endpoint: "https://push.example/phone" };
+      expect((await subscribe(phone, null, "admin")).body.role).toBe("admin");
+      expect(await devices()).toEqual({ kid: 2, admin: 2 });
+    });
+
+    it("keeps the role of a subscription the browser renewed", () =>
+      withoutCodes(async () => {
+        await subscribe(kidDevice, "kid", null);
+        await subscribe(thomasDevice, "admin", null);
+
+        // What the service worker sends after `pushsubscriptionchange`.
+        const renewed = await call(
+          pushSubscriptions,
+          "push-subscriptions",
+          "POST",
+          null,
+          {
+            endpoint: "https://push.example/thomas-renewed",
+            keys: { p256dh: "new-key", auth: "new-auth" },
+            previous_endpoint: thomasDevice.endpoint,
+          },
+        );
+
+        expect(renewed).toMatchObject({ status: 201, body: { role: "admin" } });
+        const rows = await query(
+          "SELECT endpoint, role FROM push_subscriptions ORDER BY endpoint",
+        );
+        expect(rows).toEqual([
+          { endpoint: kidDevice.endpoint, role: "kid" },
+          { endpoint: "https://push.example/thomas-renewed", role: "admin" },
+        ]);
+      }));
+
+    it("does not give Thomas's notifications to the nephew's login", async () => {
+      const { status } = await subscribe(kidDevice, "admin", "kid");
+      expect(status).toBe(401);
+      expect(await devices()).toEqual({ kid: 0, admin: 0 });
+    });
+
+    it("works with no codes at all", () =>
+      withoutCodes(async () => {
+        // Nobody logs in: each device says whose notifications it wants.
+        expect((await subscribe(kidDevice, "kid", null)).status).toBe(201);
+        expect((await subscribe(thomasDevice, "admin", null)).status).toBe(201);
+
+        const missionId = await addMission("Mission 1", "2026-01-01");
+        const sent = await call(submissions, "submissions", "POST", null, {
+          mission_id: missionId,
+          what_happened: "Le robot avance",
+        });
+        expect(sent.status).toBe(201);
+        const reviewed = await call(submissions, "submissions", "PATCH", null, {
+          id: sent.body.id,
+          status: "approved",
+        });
+        expect(reviewed.status).toBe(200);
+
+        expect(pushes().map((push) => [push.endpoint, push.title])).toEqual([
+          [thomasDevice.endpoint, "📬 Nouvelle mission à valider"],
+          [kidDevice.endpoint, "🎉 Mission validée !"],
+        ]);
+        const counts = await call(
+          pushSubscriptions,
+          "push-subscriptions",
+          "GET",
+          null,
+        );
+        expect(counts.body).toEqual({ kid: 1, admin: 1 });
+      }));
 
     it("tells Thomas, and only Thomas, about a new submission", async () => {
       const missionId = await addMission("Le Robot Danseur", "2026-01-01");

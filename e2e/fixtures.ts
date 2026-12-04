@@ -68,6 +68,18 @@ export const kidSession: MockSession = {
   adminConfigured: true,
 };
 
+/** No ADMIN_PASSWORD or FAMILY_CODE: nobody logs in. */
+export const openSession: MockSession = {
+  role: null,
+  familyCodeRequired: false,
+  adminConfigured: false,
+};
+
+/** What the server answers when a device registers for notifications. */
+export function savedDevice(body: { role?: string }) {
+  return { success: true, id: 1, role: body.role ?? "kid" };
+}
+
 export async function mockApi(page: Page, api: MockApi) {
   await page.route("**/.netlify/functions/**", (route) => {
     const url = new URL(route.request().url());
@@ -92,10 +104,13 @@ export async function mockApi(page: Page, api: MockApi) {
       }
       body = { publicKey: api.vapidKey ?? VAPID_KEY };
     } else if (path === "push-subscriptions") {
+      const method = route.request().method();
       body =
-        route.request().method() === "GET"
+        method === "GET"
           ? (api.pushDevices ?? { kid: 0, admin: 0 })
-          : { success: true };
+          : method === "POST"
+            ? savedDevice(route.request().postDataJSON())
+            : { success: true };
     }
     return route.fulfill({ json: body });
   });
@@ -110,6 +125,8 @@ interface FakePush {
   answer?: Permission;
   /** Whether this device already has a push subscription. */
   subscribed?: boolean;
+  /** Whose notifications the device was registered for, if it remembers. */
+  savedRole?: "admin" | "kid";
 }
 
 /**
@@ -118,7 +135,14 @@ interface FakePush {
  */
 export async function fakePush(page: Page, options: FakePush = {}) {
   await page.addInitScript(
-    ({ permission, answer, subscribed, key }) => {
+    ({ permission, answer, subscribed, savedRole, key }) => {
+      try {
+        if (savedRole && localStorage.getItem("pushRole") === null) {
+          localStorage.setItem("pushRole", savedRole);
+        }
+      } catch {
+        // about:blank has no storage.
+      }
       const decode = (base64url: string) => {
         const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
         const raw = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
@@ -183,6 +207,7 @@ export async function fakePush(page: Page, options: FakePush = {}) {
       permission: options.permission ?? "default",
       answer: options.answer ?? "granted",
       subscribed: options.subscribed ?? false,
+      savedRole: options.savedRole ?? null,
       key: VAPID_KEY,
     },
   );

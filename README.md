@@ -42,10 +42,10 @@ npx netlify dev
 
 ## Accès et mots de passe
 
-Le site est protégé par deux secrets, à ajouter dans les variables d'environnement Netlify (Site configuration > Environment variables), puis redéployer :
+Par défaut, il n'y a ni code ni mot de passe : toute personne qui a le lien du site peut voir les missions et utiliser `/admin`. Pour protéger le site, ajouter l'une des variables suivantes ou les deux dans les variables d'environnement Netlify (Site configuration > Environment variables), puis redéployer :
 
-- `ADMIN_PASSWORD` : le mot de passe de Tonton Toto pour `/admin` (créer et modifier les missions, valider les soumissions). Sans cette variable, personne ne peut se connecter à l'administration.
-- `FAMILY_CODE` : le code secret que l'enfant tape une fois sur sa tablette. Il protège les missions, les soumissions, les photos et les vidéos. Les majuscules et les espaces autour sont ignorés. Choisir au moins 6 caractères. Sans cette variable, le côté enfant reste ouvert à toute personne qui a le lien (l'administration affiche un avertissement).
+- `ADMIN_PASSWORD` (optionnel) : le mot de passe de Tonton Toto pour `/admin` (créer et modifier les missions, valider les soumissions). Sans cette variable, l'administration est aussi ouverte que le côté enfant.
+- `FAMILY_CODE` (optionnel) : le code secret que l'enfant tape une fois sur sa tablette. Il protège les missions, les soumissions, les photos et les vidéos. Les majuscules et les espaces autour sont ignorés. Choisir au moins 6 caractères. Sans cette variable, le côté enfant est ouvert à toute personne qui a le lien.
 - `SESSION_SECRET` (optionnel) : clé qui signe les cookies de connexion. Si elle est absente, une clé aléatoire est générée une fois et gardée dans Netlify Blobs.
 
 Changer `ADMIN_PASSWORD` ou `FAMILY_CODE` déconnecte tous les appareils qui utilisaient l'ancienne valeur. Après 10 essais ratés en 15 minutes, une adresse IP doit attendre avant de réessayer.
@@ -71,7 +71,7 @@ Qui reçoit quoi :
 | Nouveau message sur une mission déjà revue  | l'enfant       | `/`       |
 | Nouvelle mission (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
 
-Chaque appareil est enregistré avec le rôle de la session qui active les notifications : un appareil connecté en admin reçoit les notifications de Tonton Toto, les autres celles de l'enfant. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
+Chaque appareil reçoit les notifications de la personne qui les a activées : le bouton de la page admin l'inscrit pour celles de Tonton Toto, ceux du côté enfant pour celles de l'enfant. L'appareil s'en souvient, sans connexion. Si `ADMIN_PASSWORD` est configuré, seul un appareil connecté en admin peut recevoir celles de Tonton Toto. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
 
 1. Générer les clés VAPID :
 
@@ -91,7 +91,7 @@ Chaque appareil est enregistré avec le rôle de la session qui active les notif
 
    - **Enfant** : bouton « 🔔 Préviens-moi… » sur l'écran d'attente, ou juste après avoir envoyé une mission.
    - **Tonton Toto** : carte « 🔔 Notifications » en haut de la page admin. Elle indique aussi si l'enfant les a activées.
-   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Il faut ressaisir le code famille dans l'app installée.
+   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Si un code famille est configuré, il faut le ressaisir dans l'app installée.
 
 Après chaque validation, la page admin indique si l'enfant a bien été prévenu.
 
@@ -123,7 +123,7 @@ La CI GitHub Actions lance tout cela sur chaque pull request, avec un service Po
 ```
 src/
 ├── components/
-│   ├── Auth/               # Code famille, mot de passe admin, session
+│   ├── Auth/               # Code famille et mot de passe admin (optionnels), session
 │   ├── DifficultyBadge/
 │   ├── FeedbackCard/       # Carte de feedback après review
 │   ├── HintsSection/
@@ -196,14 +196,14 @@ db/
 | `/.netlify/functions/upload?step=complete`             | POST    | Terminer l'envoi (`uploadId`), renvoie l'URL                  |
 | `/images/<clé>`                                        | GET     | Lire une image (options `w`, `h`, `q`, `f`, `fit`) ou une vidéo |
 | `/.netlify/functions/push-subscriptions`               | GET     | Nombre d'appareils inscrits, par rôle (admin)                 |
-| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push                              |
+| `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push (`role` : kid ou admin)      |
 | `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |
 | `/.netlify/functions/auth`                             | GET     | Qui est connecté (enfant, admin, personne)                    |
 | `/.netlify/functions/auth`                             | POST    | Se connecter avec le code famille ou le mot de passe admin    |
 | `/.netlify/functions/auth`                             | DELETE  | Se déconnecter                                                |
 
-Les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin) ; créer, modifier ou supprimer une mission et valider une soumission demandent la connexion admin.
+Quand `FAMILY_CODE` est configuré, les lectures, les soumissions et l'envoi de fichiers demandent le code famille (ou la connexion admin). Quand `ADMIN_PASSWORD` est configuré, créer, modifier ou supprimer une mission, valider une soumission et recevoir les notifications de Tonton Toto demandent la connexion admin. Sans ces variables, tout est ouvert.
 
 ## Licence
 

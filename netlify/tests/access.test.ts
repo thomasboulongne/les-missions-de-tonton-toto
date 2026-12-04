@@ -87,6 +87,17 @@ describe("access control", () => {
       "list notification devices",
       () => pushSubscriptions(req("push-subscriptions", "GET", kidCookie())),
     ],
+    [
+      "get Thomas's notifications",
+      () =>
+        pushSubscriptions(
+          req("push-subscriptions", "POST", kidCookie(), {
+            endpoint: "https://push.example/tablet",
+            keys: { p256dh: "key", auth: "secret" },
+            role: "admin",
+          }),
+        ),
+    ],
   ])("the nephew cannot %s", async (_name, call) => {
     expect((await call()).status).toBe(401);
   });

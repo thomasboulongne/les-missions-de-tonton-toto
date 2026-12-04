@@ -82,7 +82,8 @@ self.addEventListener("notificationclick", (event) => {
 });
 
 // The browser can renew a subscription on its own; tell the server about
-// the new one so notifications keep arriving.
+// the new one so notifications keep arriving. The old endpoint lets the
+// server keep the device's role (Thomas's notifications or his nephew's).
 self.addEventListener("pushsubscriptionchange", (event) => {
   event.waitUntil(
     (async () => {
@@ -100,7 +101,10 @@ self.addEventListener("pushsubscriptionchange", (event) => {
         method: "POST",
         credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(subscription.toJSON()),
+        body: JSON.stringify({
+          ...subscription.toJSON(),
+          previous_endpoint: event.oldSubscription?.endpoint,
+        }),
       });
     })().catch(() => {}),
   );

@@ -1,11 +1,14 @@
 /**
- * Lightweight auth for a two-person family app: no user accounts.
+ * Lightweight, optional auth for a two-person family app: no user accounts.
+ * Both codes are optional; with neither, the whole app is open to anyone
+ * who has the link.
  *
  * - ADMIN_PASSWORD: Thomas's passphrase for /admin and every write that
- *   only he should make (missions, reviews).
+ *   only he should make (missions, reviews). When it is not set, whoever
+ *   can use the kid side can also use admin.
  * - FAMILY_CODE: a code entered once on the nephew's device. It protects
  *   everything the child writes and uploads. When it is not set, the kid
- *   side stays open (the admin page shows a warning).
+ *   side stays open.
  *
  * Logging in sets a signed, HTTP-only cookie. Changing ADMIN_PASSWORD or
  * FAMILY_CODE signs out every device using the old value.
@@ -206,10 +209,12 @@ export async function authorize(
   access: Access,
 ): Promise<Response | null> {
   const role = await getRequestRole(req);
-  if (access === "admin") {
-    return role === "admin" ? null : errorResponse(401, "Admin login required");
+  if (role === "admin") return null;
+  if (access === "admin" && adminPassword() !== undefined) {
+    return errorResponse(401, "Admin login required");
   }
-  if (role !== null || familyCode() === undefined) return null;
+  // Without an admin password, admin is as open as the kid side.
+  if (role === "kid" || familyCode() === undefined) return null;
   return errorResponse(401, "Family code required");
 }
 

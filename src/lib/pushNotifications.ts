@@ -1,7 +1,13 @@
 import { jsonBody, request } from "./api";
 
 /**
- * Where this device stands with push notifications:
+ * Whose notifications a device gets: "admin" for Thomas's (new
+ * submissions), "kid" for his nephew's (reviews, new missions).
+ */
+export type PushRole = "kid" | "admin";
+
+/**
+ * Where this device stands with one person's push notifications:
  * - "unsupported": the browser cannot receive them
  * - "ios-install": iPhone or iPad in Safari, which only allows them once the
  *   app is added to the home screen and opened from there
@@ -9,6 +15,7 @@ import { jsonBody, request } from "./api";
  * - "denied": notifications are blocked for this site
  * - "off": they can be turned on
  * - "on": this device receives them
+ * - "other-role": this device receives the other person's
  */
 export type PushState =
   | "unsupported"
@@ -16,7 +23,8 @@ export type PushState =
   | "unavailable"
   | "denied"
   | "off"
-  | "on";
+  | "on"
+  | "other-role";
 
 /** Fired on `window` after this device turns notifications on or off. */
 export const PUSH_STATE_EVENT = "tonton:push-state";
@@ -27,6 +35,15 @@ const PUSH_MESSAGE_TYPE = "tonton:push";
 // Set when someone turns notifications off here, so the app doesn't quietly
 // turn them back on the next time it opens.
 const OPTED_OUT_KEY = "pushOptedOut";
+
+// The role this device was last registered with. Nobody has to log in, so
+// the device itself remembers whether it is Thomas's or his nephew's.
+const ROLE_KEY = "pushRole";
+
+function savedRole(): PushRole | null {
+  const role = localStorage.getItem(ROLE_KEY);
+  return role === "admin" || role === "kid" ? role : null;
+}
 
 export function isIOS(): boolean {
   const ua = navigator.userAgent;
@@ -129,16 +146,30 @@ async function subscribe(
   });
 }
 
-/** The server stores each device with the role of the current session. */
-async function saveSubscription(subscription: PushSubscription) {
-  await request("push-subscriptions", jsonBody("POST", subscription.toJSON()));
+/**
+ * Registers the device with the server. Without a role, the server keeps
+ * the one it has for this device.
+ */
+async function saveSubscription(
+  subscription: PushSubscription,
+  role: PushRole | null,
+  signalAuthRequired = true,
+) {
+  const saved = await request<{ role?: unknown }>("push-subscriptions", {
+    ...jsonBody("POST", { ...subscription.toJSON(), role: role ?? undefined }),
+    signalAuthRequired,
+  });
+  const next =
+    saved.role === "admin" || saved.role === "kid" ? saved.role : role;
+  if (next) localStorage.setItem(ROLE_KEY, next);
 }
 
 function announce() {
   window.dispatchEvent(new Event(PUSH_STATE_EVENT));
 }
 
-export async function getPushState(): Promise<PushState> {
+/** Where this device stands with `role`'s notifications. */
+export async function getPushState(role: PushRole): Promise<PushState> {
   if (!isPushSupported()) {
     return isIOS() && !isStandalone() ? "ios-install" : "unsupported";
   }
@@ -147,15 +178,18 @@ export async function getPushState(): Promise<PushState> {
   if (Notification.permission !== "granted") return "off";
   const registration = await currentRegistration();
   const subscription = await registration?.pushManager.getSubscription();
-  return subscription ? "on" : "off";
+  if (!subscription) return "off";
+  // Devices registered before roles existed are the nephew's.
+  return (savedRole() ?? "kid") === role ? "on" : "other-role";
 }
 
 /**
- * Ask for permission and subscribe this device. Call it straight from a
- * tap: iPhones and iPads only show the permission prompt after one.
+ * Ask for permission and subscribe this device to `role`'s notifications.
+ * Call it straight from a tap: iPhones and iPads only show the permission
+ * prompt after one.
  */
-export async function enablePush(): Promise<PushState> {
-  if (!isPushSupported()) return getPushState();
+export async function enablePush(role: PushRole): Promise<PushState> {
+  if (!isPushSupported()) return getPushState(role);
 
   // First thing after the tap, so the browser still counts it as one.
   const permission = await Notification.requestPermission();
@@ -168,14 +202,15 @@ export async function enablePush(): Promise<PushState> {
   if (!key) return "unavailable";
 
   const subscription = await subscribe(await readyRegistration(), key);
-  await saveSubscription(subscription);
+  await saveSubscription(subscription, role);
   localStorage.removeItem(OPTED_OUT_KEY);
   announce();
   return "on";
 }
 
-export async function disablePush(): Promise<PushState> {
+export async function disablePush(role: PushRole): Promise<PushState> {
   localStorage.setItem(OPTED_OUT_KEY, "true");
+  localStorage.removeItem(ROLE_KEY);
   const registration = isPushSupported() ? await currentRegistration() : null;
   const subscription = await registration?.pushManager.getSubscription();
   if (subscription) {
@@ -188,13 +223,13 @@ export async function disablePush(): Promise<PushState> {
     await subscription.unsubscribe();
   }
   announce();
-  return getPushState();
+  return getPushState(role);
 }
 
 /**
  * Re-register this device when the app opens. Push services renew
  * subscriptions now and then, the VAPID keys may have changed, and the
- * server needs to know whether this device is Thomas's or his nephew's.
+ * server must keep knowing whether this device is Thomas's or his nephew's.
  */
 export async function syncPushSubscription(): Promise<void> {
   try {
@@ -203,7 +238,9 @@ export async function syncPushSubscription(): Promise<void> {
     const key = await getPublicKey();
     const registration = await currentRegistration();
     if (!key || !registration) return;
-    await saveSubscription(await subscribe(registration, key));
+    // A refusal here (say, an expired admin login) must not sign anyone
+    // out: the device just keeps the role the server has for it.
+    await saveSubscription(await subscribe(registration, key), savedRole(), false);
     announce();
   } catch {
     // Some browsers only subscribe after a tap: the bell button stays

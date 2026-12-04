@@ -6,7 +6,10 @@ export interface Session {
   role: Role | null;
   /** False when FAMILY_CODE isn't set: the kid side is then open. */
   familyCodeRequired: boolean;
-  /** False when ADMIN_PASSWORD isn't set: nobody can log in as admin. */
+  /**
+   * False when ADMIN_PASSWORD isn't set: admin is then as open as the kid
+   * side.
+   */
   adminConfigured: boolean;
 }
 
@@ -35,10 +38,12 @@ export async function logout(): Promise<void> {
   });
 }
 
+/** Mirrors `authorize` on the server. */
 export function canAccess(
   session: Session,
   access: "family" | "admin",
 ): boolean {
-  if (access === "admin") return session.role === "admin";
-  return session.role !== null || !session.familyCodeRequired;
+  if (session.role === "admin") return true;
+  if (access === "admin" && session.adminConfigured) return false;
+  return session.role === "kid" || !session.familyCodeRequired;
 }

@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mission, mockApi } from "./fixtures";
+import { adminSession, mission, mockApi, openSession } from "./fixtures";
 
 const VISIBLE = { timeout: 10_000 };
 
@@ -68,25 +68,42 @@ test("admin asks the nephew's device for the admin password", async ({
   );
 });
 
-test("admin explains how to configure a missing password", async ({ page }) => {
+test("with no codes, admin and the kid side open without a login", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission, session: openSession });
+
+  await page.goto("/");
+  await expect(page.getByTestId("mission-card")).toHaveCSS(
+    "opacity",
+    "1",
+    VISIBLE,
+  );
+
+  await page.goto("/admin");
+  await expect(
+    page.getByRole("tab", { name: /Nouvelle mission/ }),
+  ).toBeVisible(VISIBLE);
+  // Nothing to log out of, and no nagging about codes.
+  await expect(page.getByRole("button", { name: "Se déconnecter" })).toHaveCount(
+    0,
+  );
+  await expect(page.getByText(/FAMILY_CODE|ADMIN_PASSWORD/)).toHaveCount(0);
+});
+
+test("with only a family code, admin asks for that code", async ({ page }) => {
   await mockApi(page, {
     session: { role: null, familyCodeRequired: true, adminConfigured: false },
   });
   await page.goto("/admin");
-  await expect(page.getByText("ADMIN_PASSWORD")).toBeVisible();
+  await expect(page.getByLabel("Code secret")).toBeVisible(VISIBLE);
+  await expect(page.getByLabel("Mot de passe")).toHaveCount(0);
 });
 
-test("admin warns when the kid side is not protected", async ({ page }) => {
-  await mockApi(page, {
-    session: {
-      role: "admin",
-      familyCodeRequired: false,
-      adminConfigured: true,
-    },
-  });
+test("Thomas can log out when he logged in", async ({ page }) => {
+  await mockApi(page, { session: adminSession });
   await page.goto("/admin");
   await expect(
-    page.getByRole("tab", { name: /Nouvelle mission/ }),
-  ).toBeVisible();
-  await expect(page.getByText("FAMILY_CODE")).toBeVisible();
+    page.getByRole("button", { name: "Se déconnecter" }),
+  ).toBeVisible(VISIBLE);
 });
