@@ -35,6 +35,9 @@ export function SubmissionDialog({
   const [success, setSuccess] = useState(false);
   const [showPushPrompt, setShowPushPrompt] = useState(false);
   const [pushHandled, setPushHandled] = useState(false);
+  const [uploadsInProgress, setUploadsInProgress] = useState(0);
+  const trackUpload = (uploading: boolean) =>
+    setUploadsInProgress((count) => Math.max(0, count + (uploading ? 1 : -1)));
 
   // Check if we should show push prompt when submission succeeds
   useEffect(() => {
@@ -189,6 +192,7 @@ export function SubmissionDialog({
                 onChange={setMediaUrl}
                 placeholder="Montre ton robot qui fait la mission !"
                 acceptVideo
+                onUploadingChange={trackUpload}
               />
 
               <MediaUpload
@@ -197,6 +201,7 @@ export function SubmissionDialog({
                 onChange={setMediaUrl2}
                 placeholder="Montre ton programme mBlock"
                 acceptVideo={false}
+                onUploadingChange={trackUpload}
               />
 
               {error && (
@@ -213,10 +218,16 @@ export function SubmissionDialog({
                 </Dialog.Close>
                 <Button
                   type="submit"
-                  disabled={!whatHappened.trim() || isSubmitting}
+                  disabled={
+                    !whatHappened.trim() || isSubmitting || uploadsInProgress > 0
+                  }
                   className={styles.submitButton}
                 >
-                  {isSubmitting ? 'Envoi en cours...' : '🚀 Envoyer !'}
+                  {uploadsInProgress > 0
+                    ? '⏳ Attends la fin de l\'envoi...'
+                    : isSubmitting
+                      ? 'Envoi en cours...'
+                      : '🚀 Envoyer !'}
                 </Button>
               </Flex>
             </Flex>

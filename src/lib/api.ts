@@ -132,27 +132,6 @@ export function getUnreadReviews(
   );
 }
 
-// Media Upload API (images and videos)
-export interface UploadResponse {
-  success: boolean;
-  url: string;
-  key: string;
-}
-
-export async function uploadImage(file: File): Promise<string> {
-  return uploadMedia(file);
-}
-
-export async function uploadMedia(file: File): Promise<string> {
-  const formData = new FormData();
-  formData.append("file", file);
-  const data = await request<UploadResponse>("upload", {
-    method: "POST",
-    body: formData,
-  });
-  return data.url;
-}
-
 // Image optimization helper
 export interface ImageOptimizationOptions {
   width?: number;

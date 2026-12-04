@@ -18,6 +18,7 @@ import { DifficultyBadge } from "../components/DifficultyBadge";
 import { OptimizedImage } from "../components/OptimizedImage";
 import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
+import { isVideoUrl } from "../lib/upload";
 import {
   getSubmissions,
   reviewSubmission,
@@ -325,12 +326,12 @@ export function Admin() {
                               <Text as="p" size="2" mb="2">
                                 <strong>🤖 Vidéo du robot :</strong>
                               </Text>
-                              {submission.media_url.match(
-                                /\.(mp4|webm|mov|avi)$/i
-                              ) ? (
+                              {isVideoUrl(submission.media_url) ? (
                                 <video
                                   src={submission.media_url}
                                   controls
+                                  playsInline
+                                  preload="metadata"
                                   className={styles.videoPreview}
                                 />
                               ) : (
@@ -371,12 +372,12 @@ export function Admin() {
                               <Text as="p" size="2" mb="2">
                                 <strong>💻 Capture du programme :</strong>
                               </Text>
-                              {submission.media_url_2.match(
-                                /\.(mp4|webm|mov|avi)$/i
-                              ) ? (
+                              {isVideoUrl(submission.media_url_2) ? (
                                 <video
                                   src={submission.media_url_2}
                                   controls
+                                  playsInline
+                                  preload="metadata"
                                   className={styles.videoPreview}
                                 />
                               ) : (

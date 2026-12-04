@@ -1,7 +1,14 @@
-import { useState, useRef, useCallback } from 'react';
-import { Box, Text, Flex, Button } from '@radix-ui/themes';
-import { uploadMedia } from '../../lib/api';
-import styles from './MediaUpload.module.css';
+import { useEffect, useRef, useState } from "react";
+import type { ChangeEvent, DragEvent } from "react";
+import { Box, Button, Flex, Progress, Text } from "@radix-ui/themes";
+import {
+  IMAGE_TYPES,
+  VIDEO_TYPES,
+  isVideoUrl,
+  uploadFile,
+  validateMediaFile,
+} from "../../lib/upload";
+import styles from "./MediaUpload.module.css";
 
 interface MediaUploadProps {
   label: string;
@@ -9,138 +16,94 @@ interface MediaUploadProps {
   onChange: (url: string) => void;
   placeholder?: string;
   acceptVideo?: boolean;
+  /** Told when an upload starts and ends, e.g. to hold a form's submit. */
+  onUploadingChange?: (uploading: boolean) => void;
 }
 
-const ALLOWED_IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp'];
-const ALLOWED_VIDEO_TYPES = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'];
-const MAX_IMAGE_SIZE = 5 * 1024 * 1024; // 5MB
-const MAX_VIDEO_SIZE = 100 * 1024 * 1024; // 100MB
-
-function isVideoFile(file: File): boolean {
-  return ALLOWED_VIDEO_TYPES.includes(file.type);
-}
-
-function isVideoUrl(url: string): boolean {
-  const videoExtensions = ['.mp4', '.webm', '.mov', '.m4v'];
-  return videoExtensions.some(ext => url.toLowerCase().includes(ext));
-}
-
-export function MediaUpload({ label, value, onChange, placeholder, acceptVideo = true }: MediaUploadProps) {
+export function MediaUpload({
+  label,
+  value,
+  onChange,
+  placeholder,
+  acceptVideo = true,
+  onUploadingChange,
+}: MediaUploadProps) {
   const [isDragging, setIsDragging] = useState(false);
-  const [isUploading, setIsUploading] = useState(false);
+  const [progress, setProgress] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [previewIsVideo, setPreviewIsVideo] = useState(false);
+  const [preview, setPreview] = useState<{
+    url: string;
+    video: boolean;
+  } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const isUploading = progress !== null;
 
-  const allowedTypes = acceptVideo
-    ? [...ALLOWED_IMAGE_TYPES, ...ALLOWED_VIDEO_TYPES]
-    : ALLOWED_IMAGE_TYPES;
+  // Free the local preview when it's replaced or the component unmounts.
+  useEffect(() => {
+    return () => {
+      if (preview) URL.revokeObjectURL(preview.url);
+    };
+  }, [preview]);
 
-  const validateFile = (file: File): string | null => {
-    const isVideo = isVideoFile(file);
-
-    if (!allowedTypes.includes(file.type)) {
-      if (acceptVideo) {
-        return 'Type de fichier non supporté. Utilisez JPEG, PNG, GIF, WebP, MP4, WebM ou MOV.';
-      }
-      return 'Type de fichier non supporté. Utilisez JPEG, PNG, GIF ou WebP.';
-    }
-
-    const maxSize = isVideo ? MAX_VIDEO_SIZE : MAX_IMAGE_SIZE;
-    const maxSizeLabel = isVideo ? '100 Mo' : '5 Mo';
-
-    if (file.size > maxSize) {
-      return `Fichier trop volumineux. Taille maximum : ${maxSizeLabel}.`;
-    }
-    return null;
-  };
-
-  const handleUpload = useCallback(async (file: File) => {
-    const validationError = validateFile(file);
-    if (validationError) {
-      setError(validationError);
+  const handleUpload = async (file: File) => {
+    const problem = validateMediaFile(file, acceptVideo);
+    if (problem) {
+      setError(problem);
       return;
     }
 
     setError(null);
-    setIsUploading(true);
-
-    // Show preview immediately
-    const localPreview = URL.createObjectURL(file);
-    setPreviewUrl(localPreview);
-    setPreviewIsVideo(isVideoFile(file));
+    setProgress(0);
+    onUploadingChange?.(true);
+    setPreview({
+      url: URL.createObjectURL(file),
+      video: VIDEO_TYPES.includes(file.type),
+    });
 
     try {
-      const url = await uploadMedia(file);
+      const url = await uploadFile(file, setProgress);
       onChange(url);
-      setPreviewUrl(null); // Clear local preview, use actual URL
-      setPreviewIsVideo(false);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Échec de l\'envoi');
-      setPreviewUrl(null);
-      setPreviewIsVideo(false);
+    } catch {
+      setError(
+        "Oups, l'envoi n'a pas marché. Vérifie la connexion et réessaie !",
+      );
+      setPreview(null);
     } finally {
-      setIsUploading(false);
-      URL.revokeObjectURL(localPreview);
+      setProgress(null);
+      onUploadingChange?.(false);
     }
-  }, [onChange, allowedTypes, acceptVideo]);
+  };
 
-  const handleDragEnter = useCallback((e: React.DragEvent) => {
+  const handleDrop = (e: DragEvent) => {
     e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(true);
-  }, []);
-
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
     setIsDragging(false);
-  }, []);
+    const file = e.dataTransfer.files[0];
+    if (file && !isUploading) handleUpload(file);
+  };
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-  }, []);
+  const handleFileSelect = (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) handleUpload(file);
+    // Reset so the same file can be picked again
+    e.target.value = "";
+  };
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    setIsDragging(false);
+  const openPicker = () => fileInputRef.current?.click();
 
-    const files = e.dataTransfer.files;
-    if (files.length > 0) {
-      handleUpload(files[0]);
-    }
-  }, [handleUpload]);
-
-  const handleFileSelect = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files && files.length > 0) {
-      handleUpload(files[0]);
-    }
-    // Reset input so the same file can be selected again
-    e.target.value = '';
-  }, [handleUpload]);
-
-  const handleClick = useCallback(() => {
-    fileInputRef.current?.click();
-  }, []);
-
-  const handleRemove = useCallback(() => {
-    onChange('');
-    setPreviewUrl(null);
-    setPreviewIsVideo(false);
+  const handleRemove = () => {
+    onChange("");
+    setPreview(null);
     setError(null);
-  }, [onChange]);
+  };
 
-  const displayUrl = previewUrl || value;
-  const showAsVideo = previewIsVideo || (value && isVideoUrl(value));
-
-  const acceptString = allowedTypes.join(',');
+  const displayUrl = preview?.url ?? value;
+  const showAsVideo = preview ? preview.video : isVideoUrl(value);
+  const accept = (
+    acceptVideo ? [...IMAGE_TYPES, ...VIDEO_TYPES] : IMAGE_TYPES
+  ).join(",");
   const formatHint = acceptVideo
-    ? 'JPEG, PNG, GIF, WebP, MP4, WebM, MOV • Max 5 Mo (images) / 100 Mo (vidéos)'
-    : 'JPEG, PNG, GIF, WebP • Max 5 Mo';
+    ? "Photo ou vidéo (200 Mo max). Une vidéo courte suffit !"
+    : "JPEG, PNG, GIF ou WebP";
 
   return (
     <Box>
@@ -149,74 +112,82 @@ export function MediaUpload({ label, value, onChange, placeholder, acceptVideo =
       </Text>
 
       {displayUrl ? (
-        <Box className={styles.previewContainer}>
-          {showAsVideo ? (
-            <video
-              src={displayUrl}
-              className={styles.preview}
-              controls
-              playsInline
-            />
-          ) : (
-            <img src={displayUrl} alt="Aperçu" className={styles.preview} />
-          )}
-          <Flex className={styles.previewOverlay} align="center" justify="center" gap="2">
-            {isUploading ? (
-              <Text className={styles.uploadingText}>Envoi en cours...</Text>
+        <Box>
+          <Box className={styles.previewContainer}>
+            {showAsVideo ? (
+              <video
+                src={displayUrl}
+                className={styles.preview}
+                controls
+                playsInline
+                preload="metadata"
+              />
             ) : (
-              <>
-                <Button
-                  type="button"
-                  size="1"
-                  variant="soft"
-                  onClick={handleClick}
-                  className={styles.changeButton}
-                >
-                  Changer
-                </Button>
-                <Button
-                  type="button"
-                  size="1"
-                  variant="soft"
-                  color="red"
-                  onClick={handleRemove}
-                  className={styles.removeButton}
-                >
-                  Supprimer
-                </Button>
-              </>
+              <img src={displayUrl} alt="Aperçu" className={styles.preview} />
             )}
-          </Flex>
+          </Box>
+          {isUploading ? (
+            <Box mt="2" aria-live="polite">
+              <Progress value={Math.round(progress * 100)} size="2" />
+              <Text size="1" color="gray">
+                Envoi en cours... {Math.round(progress * 100)} %
+              </Text>
+            </Box>
+          ) : (
+            <Flex gap="2" mt="2">
+              <Button
+                type="button"
+                size="2"
+                variant="soft"
+                onClick={openPicker}
+              >
+                🔄 Changer
+              </Button>
+              <Button
+                type="button"
+                size="2"
+                variant="soft"
+                color="red"
+                onClick={handleRemove}
+              >
+                🗑️ Enlever
+              </Button>
+            </Flex>
+          )}
         </Box>
       ) : (
         <Box
-          className={`${styles.dropZone} ${isDragging ? styles.dragging : ''} ${isUploading ? styles.uploading : ''}`}
-          onDragEnter={handleDragEnter}
-          onDragLeave={handleDragLeave}
-          onDragOver={handleDragOver}
+          className={`${styles.dropZone} ${isDragging ? styles.dragging : ""}`}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setIsDragging(false);
+          }}
+          onDragOver={(e) => e.preventDefault()}
           onDrop={handleDrop}
-          onClick={handleClick}
+          onClick={openPicker}
+          role="button"
+          tabIndex={0}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") openPicker();
+          }}
         >
           <Flex direction="column" align="center" gap="2">
-            {isUploading ? (
-              <>
-                <div className={styles.spinner} />
-                <Text size="2" color="gray">Envoi en cours...</Text>
-              </>
-            ) : (
-              <>
-                <Text size="4" className={styles.icon}>{acceptVideo ? '📷🎬' : '📷'}</Text>
-                <Text size="2" color="gray">
-                  {placeholder || (acceptVideo
-                    ? 'Glissez une image ou vidéo, ou cliquez pour parcourir'
-                    : 'Glissez une image ou cliquez pour parcourir'
-                  )}
-                </Text>
-                <Text size="1" color="gray">
-                  {formatHint}
-                </Text>
-              </>
-            )}
+            <Text size="4" className={styles.icon}>
+              {acceptVideo ? "📷🎬" : "📷"}
+            </Text>
+            <Text size="2" color="gray">
+              {placeholder ||
+                (acceptVideo
+                  ? "Touche ici pour choisir une photo ou une vidéo"
+                  : "Touche ici pour choisir une image")}
+            </Text>
+            <Text size="1" color="gray">
+              {formatHint}
+            </Text>
           </Flex>
         </Box>
       )}
@@ -224,17 +195,16 @@ export function MediaUpload({ label, value, onChange, placeholder, acceptVideo =
       <input
         ref={fileInputRef}
         type="file"
-        accept={acceptString}
+        accept={accept}
         onChange={handleFileSelect}
         className={styles.hiddenInput}
       />
 
       {error && (
-        <Text size="2" color="red" className={styles.error}>
+        <Text size="2" color="red" className={styles.error} role="alert">
           {error}
         </Text>
       )}
     </Box>
   );
 }
-

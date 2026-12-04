@@ -4,6 +4,7 @@
  * 401 without any database configured.
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import type { Context } from "@netlify/functions";
 import { createSessionToken, SESSION_COOKIE } from "../lib/auth";
 import missions from "../functions/missions";
 import submissions from "../functions/submissions";
@@ -56,7 +57,7 @@ describe("access control", () => {
       () => submissions(req("submissions", "POST", undefined, {})),
     ],
     ["upload", () => upload(req("upload", "POST"))],
-    ["images", () => images(req("images/uploads/a.webp"))],
+    ["images", () => images(req("images/uploads/a.webp"), {} as Context)],
     [
       "push subscriptions",
       () => pushSubscriptions(req("push-subscriptions", "POST", undefined, {})),

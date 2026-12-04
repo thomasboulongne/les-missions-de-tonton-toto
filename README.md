@@ -50,6 +50,16 @@ Le site est protégé par deux secrets, à ajouter dans les variables d'environn
 
 Changer `ADMIN_PASSWORD` ou `FAMILY_CODE` déconnecte tous les appareils qui utilisaient l'ancienne valeur. Après 10 essais ratés en 15 minutes, une adresse IP doit attendre avant de réessayer.
 
+## Photos et vidéos
+
+Les fonctions Netlify acceptent au plus ~4,5 Mo par requête et renvoient au plus 6 Mo. Pour que les vidéos de téléphone passent :
+
+- les grosses photos sont réduites dans le navigateur (2000 px max) avant l'envoi, puis converties en WebP par le serveur (avec l'orientation de l'appareil photo) ;
+- les vidéos (jusqu'à 200 Mo) sont envoyées par morceaux de 4 Mo, 3 à la fois, avec nouvel essai en cas d'échec, et stockées en morceaux dans Netlify Blobs ;
+- les vidéos sont relues par plages d'octets (`Range`), comme le demandent les lecteurs vidéo (Safari sur iPhone/iPad n'affiche pas une vidéo sans cela).
+
+Le bouton « Envoyer ! » reste désactivé tant qu'un envoi est en cours.
+
 ## Configuration des notifications push
 
 Pour activer les notifications push (informer l'enfant quand sa mission est validée) :
@@ -142,6 +152,11 @@ db/
 | `/.netlify/functions/submissions?reviewed_since=<ISO>` | GET     | Soumissions revues depuis une date                            |
 | `/.netlify/functions/submissions`                      | POST    | Créer une soumission                                          |
 | `/.netlify/functions/submissions`                      | PATCH   | Reviewer une soumission (status: pending/approved/needs_work) |
+| `/.netlify/functions/upload`                           | POST    | Envoyer un petit fichier (multipart, champ `file`)            |
+| `/.netlify/functions/upload?step=start`                | POST    | Commencer un envoi par morceaux (`contentType`, `size`)       |
+| `/.netlify/functions/upload?step=chunk`                | PUT     | Envoyer un morceau (`uploadId`, `index`)                      |
+| `/.netlify/functions/upload?step=complete`             | POST    | Terminer l'envoi (`uploadId`), renvoie l'URL                  |
+| `/images/<clé>`                                        | GET     | Lire une image (options `w`, `h`, `q`, `f`, `fit`) ou une vidéo |
 | `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push                              |
 | `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |

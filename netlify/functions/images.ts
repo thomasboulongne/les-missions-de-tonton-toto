@@ -1,6 +1,16 @@
+import type { Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
 import sharp from "sharp";
 import { authorize } from "../lib/auth";
+import { errorResponse, serverError } from "../lib/http";
+import {
+  CHUNK_SIZE,
+  chunkKey,
+  mediaStore,
+  parseRange,
+  responseWindow,
+} from "../lib/media";
+import type { MediaMetadata } from "../lib/media";
 
 // Supported image formats for transformation
 const TRANSFORMABLE_TYPES = [
@@ -112,163 +122,153 @@ function needsTransformation(options: TransformOptions): boolean {
   return !!(options.width || options.height || options.format);
 }
 
-export default async (req: Request) => {
-  // Uploaded media are the nephew's photos and videos: family only.
+// Each response stays under Netlify's 6 MB buffered response limit.
+const MAX_RESPONSE_BYTES = CHUNK_SIZE;
+
+// Uploaded media are the nephew's photos and videos: browsers may cache
+// them, shared caches (the CDN) must not, since access depends on a cookie.
+const MEDIA_HEADERS = {
+  "Cache-Control": "private, max-age=31536000, immutable",
+  "X-Content-Type-Options": "nosniff",
+};
+
+function rangeResponse(
+  req: Request,
+  size: number,
+  contentType: string,
+  read: (start: number, end: number) => Promise<Uint8Array>,
+): Promise<Response> | Response {
+  const range = parseRange(req.headers.get("range"), size);
+  if (range === "unsatisfiable") {
+    return new Response(null, {
+      status: 416,
+      headers: { ...MEDIA_HEADERS, "Content-Range": `bytes */${size}` },
+    });
+  }
+  const { start, end, partial } = responseWindow(
+    range,
+    size,
+    MAX_RESPONSE_BYTES,
+  );
+  return read(start, end).then(
+    (bytes) =>
+      new Response(bytes, {
+        status: partial ? 206 : 200,
+        headers: {
+          ...MEDIA_HEADERS,
+          "Content-Type": contentType,
+          "Content-Length": String(bytes.byteLength),
+          "Accept-Ranges": "bytes",
+          ...(partial
+            ? { "Content-Range": `bytes ${start}-${end}/${size}` }
+            : {}),
+        },
+      }),
+  );
+}
+
+/** Videos uploaded in chunks: read only the chunks covering the range. */
+async function serveChunked(
+  req: Request,
+  key: string,
+  meta: MediaMetadata,
+): Promise<Response> {
+  const size = meta.size ?? 0;
+  const chunkSize = meta.chunkSize ?? CHUNK_SIZE;
+  const store = mediaStore();
+
+  return rangeResponse(
+    req,
+    size,
+    meta.contentType ?? "video/mp4",
+    async (start, end) => {
+      const first = Math.floor(start / chunkSize);
+      const last = Math.floor(end / chunkSize);
+      const parts = await Promise.all(
+        Array.from({ length: last - first + 1 }, (_, i) =>
+          store.get(chunkKey(key, first + i), { type: "arrayBuffer" }),
+        ),
+      );
+      if (parts.some((part) => part === null)) {
+        throw new Error(`Missing chunk for ${key}`);
+      }
+      const joined = Buffer.concat(parts.map((part) => Buffer.from(part!)));
+      const offset = start - first * chunkSize;
+      return joined.subarray(offset, offset + (end - start + 1));
+    },
+  );
+}
+
+function extractKey(url: URL): string | null {
+  // /images/uploads/<file> (or /.netlify/functions/images/uploads/<file>)
+  const parts = url.pathname.split("/");
+  const key = parts.slice(parts.indexOf("images") + 1).join("/");
+  if (!key || key.includes("..") || !/^[A-Za-z0-9._\-/]+$/.test(key)) {
+    return null;
+  }
+  return key;
+}
+
+export default async (req: Request, context: Context) => {
   const denied = await authorize(req, "family");
   if (denied) return denied;
 
-  const startTime = performance.now();
-  const requestId = Math.random().toString(36).substring(2, 8);
-  const log = (message: string, data?: Record<string, unknown>) => {
-    const elapsed = (performance.now() - startTime).toFixed(1);
-    console.log(
-      `[${requestId}] [${elapsed}ms] ${message}`,
-      data ? JSON.stringify(data) : "",
-    );
-  };
-
   const url = new URL(req.url);
+  const key = extractKey(url);
+  if (!key) return errorResponse(404, "Not found");
 
-  // Extract the key from the path: /images/uploads/timestamp-id.ext
-  const pathParts = url.pathname.split("/");
-  const keyIndex = pathParts.indexOf("images") + 1;
-  const key = pathParts.slice(keyIndex).join("/");
-
-  log("📥 Request received", {
-    key,
-    query: url.search,
-    userAgent: req.headers.get("User-Agent")?.substring(0, 50),
-  });
-
-  if (!key) {
-    log("❌ No key found, returning 404");
-    return new Response("Not found", { status: 404 });
-  }
-
-  const acceptHeader = req.headers.get("Accept");
-  const options = parseTransformOptions(url, acceptHeader);
-
-  log("⚙️ Parsed options", {
-    width: options.width,
-    height: options.height,
-    quality: options.quality,
-    format: options.format,
-    fit: options.fit,
-    needsTransform: needsTransformation(options),
-  });
+  const options = parseTransformOptions(url, req.headers.get("Accept"));
+  const transform = needsTransformation(options);
 
   try {
-    // Get blob stores
-    const imageStore = getStore({
-      name: "images",
-      siteID: process.env.SITE_ID,
-    });
-
     const cacheStore = getStore({
       name: "images-cache",
       siteID: process.env.SITE_ID,
     });
 
-    // If transformation is needed, check cache FIRST (before fetching original)
-    if (needsTransformation(options)) {
-      const cacheKey = generateCacheKey(key, options);
-      log("🔍 Checking cache", { cacheKey });
-
-      try {
-        const cacheStart = performance.now();
-        const { data: cachedData, metadata: cachedMetadata } =
-          await cacheStore.getWithMetadata(cacheKey, {
-            type: "arrayBuffer",
-          });
-        const cacheDuration = (performance.now() - cacheStart).toFixed(1);
-
-        if (cachedData) {
-          const cachedContentType =
-            (cachedMetadata as { contentType?: string })?.contentType ||
-            "image/jpeg";
-
-          log("✅ Cache HIT", {
-            cacheLookupMs: cacheDuration,
-            size: (cachedData as ArrayBuffer).byteLength,
-            contentType: cachedContentType,
-          });
-
-          return new Response(cachedData, {
-            status: 200,
-            headers: {
-              "Content-Type": cachedContentType,
-              // private: browsers may cache, shared caches (the CDN) must not.
-              "Cache-Control": "private, max-age=31536000, immutable",
-              "X-Cache": "HIT",
-            },
-          });
-        }
-        log("⚡ Cache MISS", { cacheLookupMs: cacheDuration });
-      } catch (cacheError) {
-        log("⚠️ Cache lookup error", { error: String(cacheError) });
+    // Resized versions are cached: check before loading the original.
+    if (transform) {
+      const cached = await cacheStore.getWithMetadata(
+        generateCacheKey(key, options),
+        {
+          type: "arrayBuffer",
+        },
+      );
+      if (cached) {
+        const contentType =
+          (cached.metadata as MediaMetadata).contentType ?? "image/jpeg";
+        return new Response(cached.data, {
+          headers: {
+            ...MEDIA_HEADERS,
+            "Content-Type": contentType,
+            "X-Cache": "HIT",
+          },
+        });
       }
     }
 
-    // Only fetch original if cache miss or no transformation needed
-    log("📦 Fetching original from blob store");
-    const fetchStart = performance.now();
-    const { data: originalData, metadata } = await imageStore.getWithMetadata(
-      key,
-      {
-        type: "arrayBuffer",
-      },
-    );
-    const fetchDuration = (performance.now() - fetchStart).toFixed(1);
-
-    if (!originalData) {
-      log("❌ Original not found in blob store");
-      return new Response("Not found", { status: 404 });
-    }
-
-    const contentType =
-      (metadata as { contentType?: string })?.contentType || "image/jpeg";
-
-    log("📦 Original fetched", {
-      fetchMs: fetchDuration,
-      size: (originalData as ArrayBuffer).byteLength,
-      contentType,
+    const original = await mediaStore().getWithMetadata(key, {
+      type: "arrayBuffer",
     });
+    if (!original) return errorResponse(404, "Not found");
 
-    // If not a transformable image type (e.g., video), serve directly
-    if (!TRANSFORMABLE_TYPES.includes(contentType)) {
-      log("🎬 Non-transformable type, serving directly", { contentType });
-      return new Response(originalData, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          // private: browsers may cache, shared caches (the CDN) must not.
-          "Cache-Control": "private, max-age=31536000, immutable",
-        },
-      });
+    const meta = original.metadata as MediaMetadata;
+    if (meta.chunked) return await serveChunked(req, key, meta);
+
+    const contentType = meta.contentType ?? "image/jpeg";
+    const data = new Uint8Array(original.data);
+
+    // Videos and anything we don't resize: serve as stored, with ranges.
+    if (!TRANSFORMABLE_TYPES.includes(contentType) || !transform) {
+      return await rangeResponse(
+        req,
+        data.byteLength,
+        contentType,
+        async (start, end) => data.subarray(start, end + 1),
+      );
     }
 
-    // If no transformation needed, serve original
-    if (!needsTransformation(options)) {
-      log("📤 No transformation needed, serving original");
-      return new Response(originalData, {
-        status: 200,
-        headers: {
-          "Content-Type": contentType,
-          // private: browsers may cache, shared caches (the CDN) must not.
-          "Cache-Control": "private, max-age=31536000, immutable",
-        },
-      });
-    }
-
-    // Generate cache key for transformed image (cache miss path)
-    const cacheKey = generateCacheKey(key, options);
-
-    // Transform the image
-    log("🔄 Starting transformation");
-    const transformStart = performance.now();
-    let transformer = sharp(Buffer.from(originalData));
-
-    // Resize if dimensions specified
+    let transformer = sharp(Buffer.from(data));
     if (options.width || options.height) {
       transformer = transformer.resize(options.width, options.height, {
         fit: options.fit,
@@ -276,11 +276,9 @@ export default async (req: Request) => {
       });
     }
 
-    // Convert format and set quality
     const outputFormat =
       options.format || getFormatFromContentType(contentType);
     const outputContentType = CONTENT_TYPE_MAP[outputFormat] || contentType;
-
     switch (outputFormat) {
       case "webp":
         transformer = transformer.webp({ quality: options.quality });
@@ -300,59 +298,30 @@ export default async (req: Request) => {
         break;
     }
 
-    const transformedBuffer = await transformer.toBuffer();
-    const transformDuration = (performance.now() - transformStart).toFixed(1);
-
-    log("✨ Transformation complete", {
-      transformMs: transformDuration,
-      originalSize: (originalData as ArrayBuffer).byteLength,
-      transformedSize: transformedBuffer.byteLength,
-      reduction: `${(
-        100 -
-        (transformedBuffer.byteLength /
-          (originalData as ArrayBuffer).byteLength) *
-          100
-      ).toFixed(1)}%`,
-      outputFormat,
-    });
-
-    // Cache the transformed image (async, don't wait)
-    // Convert Buffer to ArrayBuffer for Response and blob store compatibility
-    const transformedArrayBuffer = transformedBuffer.buffer.slice(
-      transformedBuffer.byteOffset,
-      transformedBuffer.byteOffset + transformedBuffer.byteLength,
+    const output = await transformer.toBuffer();
+    const body = output.buffer.slice(
+      output.byteOffset,
+      output.byteOffset + output.byteLength,
     ) as ArrayBuffer;
 
-    log("💾 Caching transformed image", { cacheKey });
-    cacheStore
-      .set(cacheKey, transformedArrayBuffer, {
-        metadata: { contentType: outputContentType },
-      })
-      .then(() => log("💾 Cache write successful"))
-      .catch((err) => log("❌ Cache write failed", { error: String(err) }));
+    // Cache the resized version without delaying the response.
+    context.waitUntil(
+      cacheStore
+        .set(generateCacheKey(key, options), body, {
+          metadata: { contentType: outputContentType },
+        })
+        .catch((error) => console.error("[images] cache write failed", error)),
+    );
 
-    const totalDuration = (performance.now() - startTime).toFixed(1);
-    log("📤 Sending response", {
-      totalMs: totalDuration,
-      size: transformedArrayBuffer.byteLength,
-      contentType: outputContentType,
-    });
-
-    return new Response(transformedArrayBuffer, {
-      status: 200,
+    return new Response(body, {
       headers: {
+        ...MEDIA_HEADERS,
         "Content-Type": outputContentType,
-        // private: browsers may cache, shared caches (the CDN) must not.
-        "Cache-Control": "private, max-age=31536000, immutable",
         "X-Cache": "MISS",
       },
     });
   } catch (error) {
-    log("❌ Error serving image", {
-      error: String(error),
-      stack: (error as Error).stack,
-    });
-    return new Response("Not found", { status: 404 });
+    return serverError("images", error);
   }
 };
 

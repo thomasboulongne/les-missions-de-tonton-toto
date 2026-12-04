@@ -10,7 +10,7 @@ import {
   Heading,
 } from "@radix-ui/themes";
 import { createMission, updateMission } from "../../lib/api";
-import { ImageUpload } from "../ImageUpload";
+import { MediaUpload } from "../MediaUpload";
 import type { CreateMissionInput, Difficulty, Mission } from "../../types";
 import styles from "./MissionForm.module.css";
 
@@ -57,7 +57,6 @@ export function MissionForm({
       setCriteriaText(mission.success_criteria.join("\n"));
       setDifficulty(mission.difficulty);
 
-      console.log(mission.difficulty);
       setBannerImageUrl(mission.banner_image_url || "");
       setSetupImageUrl(mission.setup_image_url || "");
       setHint1(mission.hint1 || "");
@@ -95,7 +94,6 @@ export function MissionForm({
           .map((c) => c.trim())
           .filter((c) => c.length > 0);
 
-        console.log(difficulty);
         const data: CreateMissionInput = {
           title,
           story,
@@ -268,18 +266,20 @@ export function MissionForm({
             </Select.Root>
           </Box>
 
-          <ImageUpload
+          <MediaUpload
             label="Image bannière"
             value={bannerImageUrl}
             onChange={setBannerImageUrl}
             placeholder="Glissez une image de bannière ou cliquez pour parcourir"
+            acceptVideo={false}
           />
 
-          <ImageUpload
+          <MediaUpload
             label="Image de configuration"
             value={setupImageUrl}
             onChange={setSetupImageUrl}
             placeholder="Glissez une image de configuration ou cliquez pour parcourir"
+            acceptVideo={false}
           />
 
           <Box>

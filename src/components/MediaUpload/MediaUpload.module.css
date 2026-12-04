@@ -24,11 +24,6 @@
   transform: scale(1.01);
 }
 
-.uploading {
-  pointer-events: none;
-  opacity: 0.7;
-}
-
 .icon {
   font-size: 2rem;
 }
@@ -60,51 +55,3 @@
 video.preview {
   max-height: 400px;
 }
-
-.previewOverlay {
-  position: absolute;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.5);
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  pointer-events: none;
-}
-
-.previewContainer:hover .previewOverlay {
-  opacity: 1;
-  pointer-events: auto;
-}
-
-/* For video, show controls always but overlay on hover */
-.previewContainer:has(video) .previewOverlay {
-  top: auto;
-  bottom: 0;
-  height: 60px;
-  background: linear-gradient(transparent, rgba(0, 0, 0, 0.7));
-}
-
-.uploadingText {
-  color: white;
-  font-weight: 500;
-}
-
-.changeButton,
-.removeButton {
-  backdrop-filter: blur(4px);
-}
-
-.spinner {
-  width: 24px;
-  height: 24px;
-  border: 3px solid var(--gray-6);
-  border-top-color: var(--accent-9);
-  border-radius: 50%;
-  animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
