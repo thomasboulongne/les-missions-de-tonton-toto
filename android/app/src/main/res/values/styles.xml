@@ -18,5 +18,9 @@
 
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="android:background">@drawable/splash</item>
+        <!-- Android 12+ starts with its own splash screen (the launcher icon
+             on this colour), before the image above: navy, like the rest of
+             the launch, instead of the theme's default background. -->
+        <item name="windowSplashScreenBackground">@color/colorPrimary</item>
     </style>
 </resources>
