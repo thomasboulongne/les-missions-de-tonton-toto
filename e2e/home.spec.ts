@@ -57,7 +57,7 @@ test("after an approval, celebrates and shows the next mission", async ({
   await page.goto("/");
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
-  await expect(feedback).toContainText("Mission validée");
+  await expect(feedback).toContainText("Mission accomplie");
   // The sticker of the mission he just succeeded (mission 1).
   await expect(feedback).toContainText("🦖Nouvel autocollant pour ta collection !");
   await expect(page.getByText("Mission en cours")).toHaveCSS(
@@ -65,6 +65,8 @@ test("after an approval, celebrates and shows the next mission", async ({
     "1",
     VISIBLE,
   );
+  // Confetti flies over the page, and the button still takes the tap.
+  await expect(page.getByTestId("confetti")).toBeAttached();
   await feedback.getByRole("button").click();
   await expect(feedback).toBeHidden();
   await expect(page.getByText("Mission en cours")).toBeVisible();
@@ -115,6 +117,7 @@ test("needs work: advice stays visible after dismissing the message", async ({
   await page.goto("/");
   const feedback = page.getByTestId("feedback-card");
   await expect(feedback).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(feedback).toContainText("Presque ! Un petit réglage et c'est bon");
   await expect(page.getByText("Mission à améliorer")).toHaveCSS(
     "opacity",
     "1",

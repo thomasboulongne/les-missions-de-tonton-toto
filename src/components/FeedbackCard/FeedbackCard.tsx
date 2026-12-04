@@ -1,3 +1,6 @@
+import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { Confetti } from '../Confetti';
 import { stickerFor } from '../../lib/stickers';
 import type { SubmissionWithMission } from '../../types';
 import styles from './FeedbackCard.module.css';
@@ -7,19 +10,57 @@ interface FeedbackCardProps {
   onDismiss: () => void;
 }
 
+// The home page fades its content in (see useHomeAnimations): wait until
+// this card shows before the confetti, at most this long.
+const MAX_WAIT_MS = 5000;
+
+/** True once the element is on screen and no longer fully transparent. */
+function useShown(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
+  const [shown, setShown] = useState(false);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const start = performance.now();
+    let frame = 0;
+    const check = () => {
+      const element = ref.current;
+      const visible =
+        !!element &&
+        (typeof element.checkVisibility !== 'function' ||
+          element.checkVisibility({ opacityProperty: true }));
+      if (visible || performance.now() - start > MAX_WAIT_MS) setShown(true);
+      else frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [ref, enabled]);
+
+  return shown;
+}
+
 export function FeedbackCard({ submission, onDismiss }: FeedbackCardProps) {
   const isApproved = submission.status === 'approved';
+  const cardRef = useRef<HTMLDivElement>(null);
+  const celebrate = useShown(cardRef, isApproved);
 
   return (
-    <div className={`${styles.card} ${isApproved ? styles.approved : styles.needsWork}`}>
+    <div
+      ref={cardRef}
+      className={`${styles.card} ${isApproved ? styles.approved : styles.needsWork}`}
+    >
+      {/* In the body: the card moves and clips while it is revealed. */}
+      {celebrate && createPortal(<Confetti />, document.body)}
+
       <div className={styles.iconWrapper}>
-        {isApproved ? '🎉' : '💪'}
+        {isApproved ? '🎉' : '💡'}
       </div>
 
       <div className={styles.header}>
-        <h2 className={styles.title}>
-          {isApproved ? 'Mission validée !' : 'Message de Tonton Toto'}
-        </h2>
+        {isApproved ? (
+          <h2 className={`${styles.title} ${styles.stamp}`}>Mission accomplie !</h2>
+        ) : (
+          <h2 className={styles.title}>Presque ! Un petit réglage et c'est bon</h2>
+        )}
         <p className={styles.missionTitle}>
           {submission.mission_title}
         </p>
@@ -58,10 +99,9 @@ export function FeedbackCard({ submission, onDismiss }: FeedbackCardProps) {
 
       <div className={styles.actions}>
         <button className={styles.dismissButton} onClick={onDismiss}>
-          {isApproved ? '✨ Trop cool !' : '👍 Compris !'}
+          {isApproved ? '✨ Trop cool !' : "💪 J'y retourne !"}
         </button>
       </div>
     </div>
   );
 }
-
