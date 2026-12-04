@@ -46,6 +46,13 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2,otf}"],
         // Push notification handlers (public/custom-sw.js)
         importScripts: ["custom-sw.js"],
+        // A new version takes over as soon as it is installed, so the app
+        // on the nephew's home screen runs it from its next start instead
+        // of waiting until every window of it is closed. The plugin only
+        // sets these itself when it registers the worker, and src/main.tsx
+        // does that instead.
+        skipWaiting: true,
+        clientsClaim: true,
         // Photos, videos and API calls are not app pages: without this, the
         // service worker answers "open in a new tab" links with the app shell.
         navigateFallbackDenylist: [/^\/images\//, /^\/api\//, /^\/\.netlify\//],
