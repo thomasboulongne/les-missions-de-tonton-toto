@@ -35,19 +35,69 @@
   height: 140px;
 }
 
+/* The hero (title, difficulty, goal) and the details below it share the
+   same side padding. */
+.intro {
+  padding: 0 1.5rem;
+}
+
 .content {
   padding: 0 1.5rem 1.5rem 1.5rem;
 }
 
 /* On a phone the card's own padding is enough: keep the text wide. */
 @media (max-width: 640px) {
+  .intro {
+    padding: 0 0.25rem;
+  }
+
   .content {
     padding: 0 0.25rem 0.5rem;
   }
 }
 
+.compact .intro {
+  padding: 1rem 1rem 0;
+}
+
 .compact .content {
-  padding: 1rem;
+  padding: 0 1rem 1rem;
+}
+
+/* Wide screens (landscape tablets, computers): the picture sits beside the
+   title, difficulty and goal, so the mission fits on the first screen
+   instead of starting with a picture as tall as the screen. */
+@media (min-width: 1024px) {
+  .heroSplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 1.5rem;
+    padding: 1.25rem 1.5rem 0;
+    margin-bottom: 1.5rem;
+  }
+
+  /* Inside the card here, with round corners, instead of bleeding to its
+     edges. Two classes, so this wins over Radix's Inset margins. */
+  .heroSplit .bannerContainer {
+    margin: 0;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .heroSplit .intro {
+    padding: 0;
+  }
+
+  .heroSplit .header {
+    align-items: flex-start;
+    margin: 0 0 1.25rem;
+    text-align: left;
+  }
+
+  .heroSplit .goal {
+    margin: 0;
+  }
 }
 
 /* Title, then the difficulty under it, centred. */

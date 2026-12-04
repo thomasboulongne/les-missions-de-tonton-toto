@@ -172,6 +172,52 @@ test("the main button stays on screen while he reads", async ({ page }) => {
   ).toBeInViewport();
 });
 
+test("the mission starts on the first screen: title, then what to do", async ({
+  page,
+}, testInfo) => {
+  await mockApi(page, {
+    current: { ...longMission, banner_image_url: "/images/uploads/banner.webp" },
+    progress: [
+      { id: 1, state: "done", title: "Finie" },
+      { id: mission.id, state: "current", title: mission.title },
+    ],
+  });
+  await page.route(/\/(\.netlify\/images|images\/uploads)\//, (route) =>
+    route.fulfill({ path: "public/pwa-512x512.png" }),
+  );
+  await page.goto("/");
+  const card = page.getByTestId("mission-card");
+  await expect(card).toHaveCSS("opacity", "1", VISIBLE);
+  await expect(page.getByTestId("action-bar")).toHaveCSS("opacity", "1", VISIBLE);
+  // The sticker strip says which mission this is: no second label.
+  await expect(page.getByRole("region", { name: "Ta progression" })).toContainText(
+    "Mission 2 sur 2",
+  );
+  await expect(page.getByText("Mission en cours")).toHaveCount(0);
+
+  // The title is on the first screen, above the main button.
+  const title = card.getByRole("heading", { name: longMission.title });
+  const titleBox = await title.boundingBox();
+  const buttonBox = await page
+    .getByRole("button", { name: /J'ai terminé ma mission/ })
+    .boundingBox();
+  expect(titleBox!.y + titleBox!.height).toBeLessThanOrEqual(buttonBox!.y);
+
+  // What to do comes right after the title, before the story.
+  const goal = card.getByRole("heading", { name: "🎯 Ta mission" });
+  const goalBox = await goal.boundingBox();
+  const storyBox = await card.getByText(longMission.story.trim()).boundingBox();
+  expect(goalBox!.y).toBeLessThan(storyBox!.y);
+
+  // On a wide screen the picture sits beside the title instead of above it.
+  const pictureBox = await card.getByRole("img", { name: longMission.title }).boundingBox();
+  if (testInfo.project.name === "desktop") {
+    expect(titleBox!.x).toBeGreaterThan(pictureBox!.x + pictureBox!.width);
+  } else {
+    expect(titleBox!.y).toBeGreaterThan(pictureBox!.y + pictureBox!.height);
+  }
+});
+
 test("he ticks what works while testing, and the ticks stay", async ({
   page,
 }) => {

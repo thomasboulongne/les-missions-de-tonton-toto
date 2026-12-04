@@ -100,3 +100,31 @@ test("a file that is not a photo or video is refused", async ({ page }) => {
     "Type de fichier non supporté",
   );
 });
+
+test("on a small phone, the send button stays in sight while he fills the form", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await mockApi(page, { current: mission });
+  await page.route("**/.netlify/functions/submissions", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ status: 201, json: { id: 1 } })
+      : route.fallback(),
+  );
+  await page.goto("/");
+  await page.getByRole("button", { name: /J'ai terminé ma mission/ }).click();
+
+  const dialog = page.getByRole("dialog");
+  // The form is longer than the screen...
+  await expect(dialog.getByText("Une photo de l'écran suffit")).not.toBeInViewport();
+  // ...and the send button is on it anyway.
+  const send = dialog.getByRole("button", { name: /Envoyer/ });
+  await expect(send).toBeInViewport({ ratio: 1 });
+
+  await dialog
+    .getByPlaceholder("Raconte comment s'est passée ta mission...")
+    .fill("Le robot a dansé !");
+  await expect(send).toBeInViewport({ ratio: 1 });
+  await send.click();
+  await expect(dialog).toContainText("Ta mission est partie chez Tonton Toto");
+});

@@ -287,11 +287,15 @@ export function Home() {
         {(viewState === "needsWork" || viewState === "missionReady") &&
           mission && (
             <>
-              <div ref={subtitleRef} className={styles.subtitle}>
-                {viewState === "needsWork"
-                  ? "Mission à améliorer"
-                  : "Mission en cours"}
-              </div>
+              {/* The sticker strip already says "Mission 3 sur 4": the label
+                  only shows when it adds something. */}
+              {(viewState === "needsWork" || progress.length === 0) && (
+                <div ref={subtitleRef} className={styles.subtitle}>
+                  {viewState === "needsWork"
+                    ? "Mission à améliorer"
+                    : "Mission en cours"}
+                </div>
+              )}
 
               {showStandingAdvice && (
                 <Box className={styles.standingAdvice}>

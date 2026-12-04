@@ -44,38 +44,45 @@ export function MissionCard({
         animated ? styles.hiddenUntilAnimated : ""
       }`}
     >
-      {mission.banner_image_url && (
-        <Inset
-          clip={"border-box"}
-          side={"top"}
-          pb={"current"}
-          className={styles.bannerContainer}
-        >
-          <OptimizedImage
-            src={mission.banner_image_url}
-            alt={mission.title}
-            className={styles.banner}
-            sizes={compact ? "(max-width: 768px) 100vw, 400px" : "100vw"}
-            widths={compact ? [320, 400, 640] : [640, 768, 1024, 1280, 1536]}
-          />
-        </Inset>
-      )}
+      {/* The hero: picture, title, difficulty and what to do. On a wide
+          screen the picture sits beside the rest, so it all fits on the
+          first screen. */}
+      <div
+        className={
+          mission.banner_image_url && !compact ? styles.heroSplit : undefined
+        }
+      >
+        {mission.banner_image_url && (
+          <Inset
+            clip={"border-box"}
+            side={"top"}
+            pb={"current"}
+            className={styles.bannerContainer}
+          >
+            <OptimizedImage
+              src={mission.banner_image_url}
+              alt={mission.title}
+              className={styles.banner}
+              sizes={
+                compact
+                  ? "(max-width: 768px) 100vw, 400px"
+                  : "(min-width: 1024px) 480px, 100vw"
+              }
+              widths={compact ? [320, 400, 640] : [640, 768, 1024, 1280, 1536]}
+            />
+          </Inset>
+        )}
 
-      <Box className={styles.content}>
-        <Box className={styles.header}>
-          <Heading size={compact ? "4" : "6"} className={styles.title}>
-            {mission.title}
-          </Heading>
-          <DifficultyBadge difficulty={mission.difficulty} />
-        </Box>
+        <Box className={styles.intro}>
+          <Box className={styles.header}>
+            <Heading size={compact ? "4" : "6"} className={styles.title}>
+              {mission.title}
+            </Heading>
+            <DifficultyBadge difficulty={mission.difficulty} />
+          </Box>
 
-        <Text as="p" size="4" className={styles.story}>
-          {mission.story}
-        </Text>
-
-        {!compact && (
-          <>
-            {/* What to do, in a box of its own: the one thing to remember. */}
+          {/* What to do, in a box of its own: the one thing to remember. */}
+          {!compact && (
             <Box className={styles.goal}>
               <Heading as="h2" size="4" className={styles.goalTitle}>
                 🎯 Ta mission
@@ -84,7 +91,17 @@ export function MissionCard({
                 {mission.objective}
               </Text>
             </Box>
+          )}
+        </Box>
+      </div>
 
+      <Box className={styles.content}>
+        <Text as="p" size="4" className={styles.story}>
+          {mission.story}
+        </Text>
+
+        {!compact && (
+          <>
             {mission.setup_image_url && (
               <Box className={styles.setupImageContainer}>
                 <OptimizedImage
