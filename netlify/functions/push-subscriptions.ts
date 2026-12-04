@@ -1,4 +1,4 @@
-import { neon } from "@neondatabase/serverless";
+import { db } from "../lib/db";
 import { authorize, getRequestRole } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
 import { ensurePushSchema } from "../lib/push";
@@ -14,7 +14,7 @@ export default async (req: Request) =>
     );
     if (denied) return denied;
 
-    const sql = neon(process.env.DATABASE_URL!);
+    const sql = db();
     await ensurePushSchema(sql);
 
     if (req.method === "GET") {

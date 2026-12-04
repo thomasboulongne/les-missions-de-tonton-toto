@@ -10,12 +10,12 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
 - **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
 - **Archives** : Historique de toutes les missions avec leurs soumissions et statuts
-- **Administration** : Création de missions, review avec "Approuver" / "À retravailler" + message personnalisé
+- **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
 
 ## Stack technique
 
 - React (Vite) + TypeScript
-- React Router v6
+- React Router v7
 - Radix UI + Radix Themes
 - CSS Modules
 - Netlify Functions
@@ -37,7 +37,7 @@ npx netlify dev
 ## Configuration de la base de données
 
 1. Créer une base de données Neon sur [neon.tech](https://neon.tech)
-2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`)
+2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`). Avec Netlify DB, la variable `NETLIFY_DATABASE_URL` qu'il crée suffit.
 3. Exécuter le script SQL dans `db/schema.sql` pour créer les tables
 
 ## Accès et mots de passe

@@ -1,6 +1,6 @@
 import type { Context } from "@netlify/functions";
 import { getStore } from "@netlify/blobs";
-import sharp from "sharp";
+import sharp, { type FitEnum } from "sharp";
 import { authorize } from "../lib/auth";
 import { errorResponse, serverError } from "../lib/http";
 import {
@@ -12,17 +12,20 @@ import {
 } from "../lib/media";
 import type { MediaMetadata } from "../lib/media";
 
-// Supported image formats for transformation
+// Supported image formats for transformation. GIFs are served as they are:
+// resizing would keep only their first frame and stop the animation.
 const TRANSFORMABLE_TYPES = [
   "image/jpeg",
   "image/png",
-  "image/gif",
   "image/webp",
   "image/avif",
 ];
 
+// Formats this function can send back
+type OutputFormat = "webp" | "avif" | "jpeg" | "png" | "gif";
+
 // Output format mapping
-const FORMAT_MAP: Record<string, keyof sharp.FormatEnum> = {
+const FORMAT_MAP: Record<string, OutputFormat> = {
   webp: "webp",
   avif: "avif",
   jpeg: "jpeg",
@@ -42,8 +45,8 @@ interface TransformOptions {
   width?: number;
   height?: number;
   quality: number;
-  format?: keyof sharp.FormatEnum;
-  fit: keyof sharp.FitEnum;
+  format?: OutputFormat;
+  fit: keyof FitEnum;
 }
 
 function parseTransformOptions(
@@ -66,21 +69,21 @@ function parseTransformOptions(
 
   // Parse fit mode
   const fitParam = params.get("fit");
-  const validFits: (keyof sharp.FitEnum)[] = [
+  const validFits: (keyof FitEnum)[] = [
     "cover",
     "contain",
     "fill",
     "inside",
     "outside",
   ];
-  const fit: keyof sharp.FitEnum =
-    fitParam && validFits.includes(fitParam as keyof sharp.FitEnum)
-      ? (fitParam as keyof sharp.FitEnum)
+  const fit: keyof FitEnum =
+    fitParam && validFits.includes(fitParam as keyof FitEnum)
+      ? (fitParam as keyof FitEnum)
       : "cover";
 
   // Parse format or auto-detect from Accept header
   const f = params.get("f");
-  let format: keyof sharp.FormatEnum | undefined;
+  let format: OutputFormat | undefined;
 
   if (f && FORMAT_MAP[f]) {
     format = FORMAT_MAP[f];
@@ -325,8 +328,8 @@ export default async (req: Request, context: Context) => {
   }
 };
 
-function getFormatFromContentType(contentType: string): keyof sharp.FormatEnum {
-  const map: Record<string, keyof sharp.FormatEnum> = {
+function getFormatFromContentType(contentType: string): OutputFormat {
+  const map: Record<string, OutputFormat> = {
     "image/jpeg": "jpeg",
     "image/png": "png",
     "image/webp": "webp",

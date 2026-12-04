@@ -11,6 +11,7 @@ import {
   Flex,
   TextArea,
   Callout,
+  SegmentedControl,
 } from "@radix-ui/themes";
 import { Link } from "react-router-dom";
 import { MissionForm } from "../components/MissionForm";
@@ -21,6 +22,7 @@ import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
 import { isVideoUrl } from "../lib/upload";
 import { describeReview } from "../lib/notificationResult";
+import { errorText } from "../lib/errors";
 import {
   clearAppBadge,
   onPushMessage,
@@ -47,10 +49,18 @@ export function Admin() {
   const [submissions, setSubmissions] = useState<SubmissionWithMission[]>([]);
   const [missions, setMissions] = useState<MissionWithSubmissions[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [tab, setTab] = useState("submissions");
+  // null: show what needs a review when there is something to review.
+  const [filter, setFilter] = useState<"pending" | "all" | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
+  // Result of the last action on a submission or a mission, shown on its card.
   const [notices, setNotices] = useState<
     Record<number, { ok: boolean; text: string }>
   >({});
+  const [missionErrors, setMissionErrors] = useState<Record<number, string>>(
+    {}
+  );
   const [pushDevices, setPushDevices] = useState<PushDevices | null>(null);
   const [editingMission, setEditingMission] = useState<Mission | null>(null);
 
@@ -64,8 +74,9 @@ export function Admin() {
       ]);
       setSubmissions(submissionsData);
       setMissions(missionsData);
+      setLoadError(null);
     } catch (err) {
-      console.error("Error fetching data:", err);
+      setLoadError(errorText(err));
     } finally {
       setLoading(false);
     }
@@ -127,12 +138,7 @@ export function Admin() {
     } catch (err) {
       setNotices((all) => ({
         ...all,
-        [id]: {
-          ok: false,
-          text: `Impossible d'enregistrer : ${
-            err instanceof Error ? err.message : "erreur inconnue"
-          }`,
-        },
+        [id]: { ok: false, text: `Impossible d'enregistrer : ${errorText(err)}` },
       }));
     }
   };
@@ -143,7 +149,10 @@ export function Admin() {
       await deleteMission(id);
       await fetchData(true);
     } catch (err) {
-      console.error("Error deleting mission:", err);
+      setMissionErrors((all) => ({
+        ...all,
+        [id]: `Impossible de supprimer : ${errorText(err)}`,
+      }));
     }
   };
 
@@ -160,7 +169,27 @@ export function Admin() {
     setEditingMission(null);
   };
 
-  const pendingCount = submissions.filter((s) => s.status === "pending").length;
+  // Waiting for a review first (oldest first), then the rest (newest first).
+  const pendingSubmissions = submissions
+    .filter((s) => s.status === "pending")
+    .sort((a, b) => a.submitted_at.localeCompare(b.submitted_at));
+  const pendingCount = pendingSubmissions.length;
+  const shownFilter = filter ?? (pendingCount > 0 ? "pending" : "all");
+  const shownSubmissions =
+    shownFilter === "pending"
+      ? pendingSubmissions
+      : [
+          ...pendingSubmissions,
+          ...submissions.filter((s) => s.status !== "pending"),
+        ];
+
+  // The mission the nephew sees: the oldest one without an approved
+  // submission (same rule as the server).
+  const isApproved = (mission: MissionWithSubmissions) =>
+    mission.submissions.some((s) => s.status === "approved");
+  const currentMissionId = [...missions]
+    .sort((a, b) => a.created_at.localeCompare(b.created_at) || a.id - b.id)
+    .find((mission) => !isApproved(mission))?.id;
 
   const getStatusBadge = (status: SubmissionStatus) => {
     switch (status) {
@@ -220,7 +249,18 @@ export function Admin() {
         </Callout.Root>
       )}
 
-      <Tabs.Root defaultValue="missions">
+      {loadError && (
+        <Callout.Root color="red" mb="4" role="alert">
+          <Callout.Text>
+            Impossible de charger les missions : {loadError}{" "}
+            <Button size="1" variant="soft" ml="2" onClick={() => fetchData()}>
+              🔄 Réessayer
+            </Button>
+          </Callout.Text>
+        </Callout.Root>
+      )}
+
+      <Tabs.Root value={tab} onValueChange={setTab}>
         <Tabs.List className={styles.tabsList}>
           <Tabs.Trigger value="new" className={styles.tabTrigger}>
             ✨ Nouvelle mission
@@ -267,8 +307,18 @@ export function Admin() {
                             #{mission.id}
                           </Text>
                           <DifficultyBadge difficulty={mission.difficulty} />
-                          {mission.submissions.length > 0 && (
+                          {mission.id === currentMissionId && (
+                            <Badge color="cyan" size="1">
+                              🎯 En cours
+                            </Badge>
+                          )}
+                          {isApproved(mission) && (
                             <Badge color="green" size="1">
+                              ✅ Validée
+                            </Badge>
+                          )}
+                          {mission.submissions.length > 0 && (
+                            <Badge color="gray" size="1">
                               {mission.submissions.length} soumission
                               {mission.submissions.length > 1 ? "s" : ""}
                             </Badge>
@@ -311,6 +361,11 @@ export function Admin() {
                         </Button>
                       </Flex>
                     </Flex>
+                    {missionErrors[mission.id] && (
+                      <Text as="p" size="2" color="red" mt="2" role="alert">
+                        {missionErrors[mission.id]}
+                      </Text>
+                    )}
                   </Card>
                 ))}
               </Box>
@@ -318,15 +373,33 @@ export function Admin() {
           </Tabs.Content>
 
           <Tabs.Content value="submissions">
+            {!loading && submissions.length > 0 && (
+              <SegmentedControl.Root
+                value={shownFilter}
+                onValueChange={(value) => setFilter(value as "pending" | "all")}
+                mb="4"
+              >
+                <SegmentedControl.Item value="pending">
+                  ⏳ À valider ({pendingCount})
+                </SegmentedControl.Item>
+                <SegmentedControl.Item value="all">
+                  Toutes ({submissions.length})
+                </SegmentedControl.Item>
+              </SegmentedControl.Root>
+            )}
             {loading ? (
               <Text>Chargement...</Text>
             ) : submissions.length === 0 ? (
               <Box className={styles.emptyState}>
                 <Text>Aucune soumission.</Text>
               </Box>
+            ) : shownSubmissions.length === 0 ? (
+              <Box className={styles.emptyState}>
+                <Text>🎉 Rien à valider pour l'instant.</Text>
+              </Box>
             ) : (
               <Box className={styles.submissionsList}>
-                {submissions.map((submission) => (
+                {shownSubmissions.map((submission) => (
                   <Card
                     key={submission.id}
                     className={`${styles.submissionCard} ${

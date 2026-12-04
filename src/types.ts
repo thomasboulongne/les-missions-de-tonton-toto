@@ -52,6 +52,19 @@ export interface CreateMissionInput {
   hint2?: string;
 }
 
+/** Fields to change on a mission; null removes an optional one. */
+export type UpdateMissionInput = Partial<
+  Omit<
+    CreateMissionInput,
+    'banner_image_url' | 'setup_image_url' | 'hint1' | 'hint2'
+  >
+> & {
+  banner_image_url?: string | null;
+  setup_image_url?: string | null;
+  hint1?: string | null;
+  hint2?: string | null;
+};
+
 export interface CreateSubmissionInput {
   mission_id: number;
   what_happened: string;

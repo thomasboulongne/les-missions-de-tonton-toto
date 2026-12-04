@@ -1,5 +1,5 @@
 import type { Context } from "@netlify/functions";
-import { neon } from "@neondatabase/serverless";
+import { db } from "../lib/db";
 import { authorize } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
 import { currentMission } from "../lib/missions";
@@ -28,7 +28,7 @@ export default async (req: Request, context?: Context) =>
     );
     if (denied) return denied;
 
-    const sql = neon(process.env.DATABASE_URL!);
+    const sql = db();
     const url = new URL(req.url);
 
     if (req.method === "GET") {

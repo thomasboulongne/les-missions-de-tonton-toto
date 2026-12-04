@@ -9,6 +9,7 @@ import type {
   PushDevices,
   ReviewedSubmission,
   ReviewSubmissionInput,
+  UpdateMissionInput,
 } from "../types";
 
 const API_BASE = "/.netlify/functions";
@@ -87,7 +88,7 @@ export function createMission(
 
 export function updateMission(
   id: number,
-  data: Partial<CreateMissionInput>,
+  data: UpdateMissionInput,
 ): Promise<Mission> {
   return request<Mission>("missions", jsonBody("PATCH", { id, ...data }));
 }
