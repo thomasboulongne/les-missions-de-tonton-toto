@@ -104,3 +104,19 @@ export function idList(
   }
   return ids;
 }
+
+/** A whole number from 0 to `max`, or null when left out. */
+export function optionalCount(
+  value: unknown,
+  field: string,
+  max: number,
+): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new BadRequestError(`${field} must be a whole number`);
+  }
+  if (value < 0 || value > max) {
+    throw new BadRequestError(`${field} must be from 0 to ${max}`);
+  }
+  return value;
+}

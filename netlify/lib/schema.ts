@@ -20,21 +20,32 @@ export function ensureSchema(sql: Sql): Promise<void> {
 
 async function migrate(sql: Sql): Promise<void> {
   const columns = await sql`
-    SELECT column_name FROM information_schema.columns
+    SELECT table_name, column_name FROM information_schema.columns
     WHERE table_schema = current_schema()
-      AND table_name = 'missions'
-      AND column_name IN ('position', 'is_draft')
+      AND (
+        (table_name = 'missions' AND column_name IN ('position', 'is_draft'))
+        OR (table_name = 'submissions' AND column_name = 'hints_used')
+      )
   `;
-  const has = (name: string) =>
-    columns.some((column) => column.column_name === name);
+  const has = (table: string, name: string) =>
+    columns.some(
+      (column) => column.table_name === table && column.column_name === name,
+    );
 
-  if (!has("position")) {
+  if (!has("missions", "position")) {
     await sql`ALTER TABLE missions ADD COLUMN IF NOT EXISTS position INTEGER`;
   }
-  if (!has("is_draft")) {
+  if (!has("missions", "is_draft")) {
     await sql`
       ALTER TABLE missions
       ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE
+    `;
+  }
+  if (!has("submissions", "hints_used")) {
+    await sql`
+      ALTER TABLE submissions
+      ADD COLUMN IF NOT EXISTS hints_used SMALLINT
+      CHECK (hints_used BETWEEN 0 AND 2)
     `;
   }
 

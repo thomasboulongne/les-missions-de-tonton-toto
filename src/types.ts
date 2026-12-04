@@ -33,10 +33,20 @@ export interface Submission {
   review_notes: string | null;
   status: SubmissionStatus;
   reviewed_at: string | null;
+  /** How many of the mission's hints he had opened (null: not known). */
+  hints_used: number | null;
 }
 
 export interface SubmissionWithMission extends Submission {
   mission_title: string;
+}
+
+/** One published mission, as the nephew's progress shows it. */
+export interface ProgressStep {
+  id: number;
+  state: "done" | "current" | "upcoming";
+  /** Null for the missions he hasn't reached. */
+  title: string | null;
 }
 
 export interface MissionWithSubmissions extends Mission {
@@ -79,6 +89,7 @@ export interface CreateSubmissionInput {
   what_was_hard?: string;
   media_url?: string;
   media_url_2?: string;
+  hints_used?: number;
 }
 
 export interface ReviewSubmissionInput {

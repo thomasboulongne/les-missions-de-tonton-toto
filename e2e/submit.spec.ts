@@ -5,6 +5,13 @@ test("a robot video uploads in chunks and is sent with the mission", async ({
   page,
 }) => {
   await mockApi(page, { current: mission });
+  // He opened the mission's only hint.
+  await page.addInitScript((id) => {
+    localStorage.setItem(
+      `mission-hints-${id}`,
+      JSON.stringify({ hint1: true, hint2: false }),
+    );
+  }, mission.id);
 
   const chunkIndexes: number[] = [];
   let submitted: Record<string, unknown> | null = null;
@@ -73,6 +80,7 @@ test("a robot video uploads in chunks and is sent with the mission", async ({
     mission_id: mission.id,
     what_happened: "Le robot a dansé !",
     media_url: "/images/uploads/robot.mp4",
+    hints_used: 1,
   });
 });
 

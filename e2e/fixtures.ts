@@ -1,5 +1,9 @@
 import type { Page } from "@playwright/test";
-import type { Mission, SubmissionWithMission } from "../src/types";
+import type {
+  Mission,
+  ProgressStep,
+  SubmissionWithMission,
+} from "../src/types";
 
 export const mission: Mission = {
   id: 2,
@@ -34,6 +38,7 @@ export function review(
     review_notes: "Super boulot",
     status: "approved",
     reviewed_at: new Date().toISOString(),
+    hints_used: null,
     ...overrides,
   };
 }
@@ -47,6 +52,8 @@ export interface MockSession {
 interface MockApi {
   session?: MockSession;
   current?: Mission | null;
+  /** The progress strip: every published mission and its state. */
+  progress?: ProgressStep[];
   unread?: SubmissionWithMission[];
   submissions?: SubmissionWithMission[];
   all?: unknown[];
@@ -93,6 +100,8 @@ export async function mockApi(page: Page, api: MockApi) {
       body = api.session ?? kidSession;
     } else if (path === "missions" && url.searchParams.get("current")) {
       body = api.current ?? null;
+    } else if (path === "missions" && url.searchParams.get("progress")) {
+      body = api.progress ?? [];
     } else if (path === "missions" && route.request().method() === "PUT") {
       body = { success: true };
     } else if (path === "missions") {

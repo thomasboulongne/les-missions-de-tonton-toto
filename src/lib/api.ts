@@ -5,6 +5,7 @@ import type {
   SubmissionWithMission,
   CreateMissionInput,
   CreateSubmissionInput,
+  ProgressStep,
   PushDevices,
   ReviewedSubmission,
   ReviewSubmissionInput,
@@ -70,6 +71,11 @@ export function jsonBody(
 // Missions API
 export function getCurrentMission(): Promise<Mission | null> {
   return request<Mission | null>("missions?current=true");
+}
+
+/** Every published mission in order: done, current or still to come. */
+export function getProgress(): Promise<ProgressStep[]> {
+  return request<ProgressStep[]>("missions?progress=true");
 }
 
 /** In Thomas's order. `drafts` (Thomas only) includes the drafts. */

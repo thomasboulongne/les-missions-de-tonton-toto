@@ -8,9 +8,11 @@ import { FeedbackCard } from "../components/FeedbackCard";
 import { Header } from "../components/Header";
 import { NotificationToggle } from "../components/NotificationToggle";
 import { ChangeAppUser } from "../components/NativeApp";
+import { ProgressStrip } from "../components/ProgressStrip";
 import {
   getCurrentMission,
   getMissionSubmission,
+  getProgress,
   getUnreadReviews,
 } from "../lib/api";
 import {
@@ -23,7 +25,12 @@ import {
 import { useHomeAnimations } from "../hooks/useHomeAnimations";
 import { useAnimationStore } from "../stores/animationStore";
 import type { AnimationElements } from "../stores/animationStore";
-import type { Mission, Submission, SubmissionWithMission } from "../types";
+import type {
+  Mission,
+  ProgressStep,
+  Submission,
+  SubmissionWithMission,
+} from "../types";
 import styles from "./Home.module.css";
 
 // On a device that has never seen a review, only show recent ones.
@@ -63,12 +70,14 @@ export function Home() {
   const [unreadReviews, setUnreadReviews] = useState<SubmissionWithMission[]>(
     []
   );
+  const [progress, setProgress] = useState<ProgressStep[]>([]);
 
   useHomeAnimations();
   const loadingRef = useAnimatedRef("loadingState");
   const feedbackRef = useAnimatedRef("feedbackCard");
   const subtitleRef = useAnimatedRef("subtitle");
   const noMissionRef = useAnimatedRef("noMissionState");
+  const progressRef = useAnimatedRef("progress");
 
   const checkUnreadReviews = useCallback(async () => {
     try {
@@ -87,12 +96,17 @@ export function Home() {
     try {
       if (!silent) setLoading(true);
       setError(null);
-      const missionData = await getCurrentMission();
+      // The progress strip is a bonus: the mission shows without it.
+      const [missionData, progressData] = await Promise.all([
+        getCurrentMission(),
+        getProgress().catch(() => null),
+      ]);
       const submissionData = missionData
         ? await getMissionSubmission(missionData.id)
         : null;
       setMission(missionData);
       setCurrentSubmission(submissionData);
+      if (progressData) setProgress(progressData);
     } catch {
       setError("Impossible de charger la mission");
     } finally {
@@ -195,6 +209,12 @@ export function Home() {
               submission={latestUnreadReview}
               onDismiss={handleDismissFeedback}
             />
+          </div>
+        )}
+
+        {viewState !== "loading" && progress.length > 0 && (
+          <div ref={progressRef} className={styles.progressWrapper}>
+            <ProgressStrip steps={progress} />
           </div>
         )}
 

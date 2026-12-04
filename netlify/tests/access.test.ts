@@ -47,6 +47,7 @@ function req(path: string, method = "GET", cookie?: string, body?: unknown) {
 describe("access control", () => {
   it.each([
     ["missions (read)", () => missions(req("missions?current=true"))],
+    ["missions (progress)", () => missions(req("missions?progress=true"))],
     [
       "missions (create)",
       () => missions(req("missions", "POST", undefined, {})),
