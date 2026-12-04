@@ -1,4 +1,4 @@
-import type { CreatedMission, PushResult } from "../types";
+import type { PushResult, SavedMission } from "../types";
 
 /** What the nephew will notice, in words for Thomas. */
 function reach(notification: PushResult): string {
@@ -20,11 +20,20 @@ export function describeReview(notification: PushResult | null): string {
   return notification ? `✅ Enregistré. ${reach(notification)}` : "✅ Enregistré.";
 }
 
-export function describeNewMission(mission: CreatedMission): string {
-  if (!mission.is_current) {
-    return "✅ Mission créée. Ton neveu la verra quand il aura terminé sa mission en cours.";
+/** After Thomas creates a mission (`done`) or publishes a draft. */
+export function describeNewMission(
+  mission: SavedMission,
+  done = "✅ Mission créée.",
+): string {
+  if (mission.is_draft) {
+    return "📝 Brouillon enregistré. Ton neveu ne le verra pas tant que tu ne l'auras pas publié.";
   }
-  return mission.notification
-    ? `✅ Mission créée. ${reach(mission.notification)}`
-    : "✅ Mission créée.";
+  if (!mission.is_current) {
+    return `${done} Ton neveu la verra quand il aura terminé les missions qui passent avant.`;
+  }
+  return mission.notification ? `${done} ${reach(mission.notification)}` : done;
+}
+
+export function describePublished(mission: SavedMission): string {
+  return describeNewMission(mission, "🚀 Mission publiée.");
 }

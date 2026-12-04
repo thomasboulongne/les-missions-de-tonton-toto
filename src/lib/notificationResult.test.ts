@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { describeNewMission, describeReview } from "./notificationResult";
-import type { CreatedMission } from "../types";
+import {
+  describeNewMission,
+  describePublished,
+  describeReview,
+} from "./notificationResult";
+import type { SavedMission } from "../types";
 
 describe("describeReview", () => {
   it.each([
@@ -28,13 +32,26 @@ describe("describeReview", () => {
 });
 
 describe("describeNewMission", () => {
-  const mission = { id: 1, title: "x" } as CreatedMission;
+  const mission = { id: 1, title: "x", is_draft: false } as SavedMission;
 
   it("explains that a queued mission comes later", () => {
     expect(
       describeNewMission({ ...mission, is_current: false, notification: null }),
     ).toBe(
-      "✅ Mission créée. Ton neveu la verra quand il aura terminé sa mission en cours.",
+      "✅ Mission créée. Ton neveu la verra quand il aura terminé les missions qui passent avant.",
+    );
+  });
+
+  it("says a draft stays hidden", () => {
+    expect(
+      describeNewMission({
+        ...mission,
+        is_draft: true,
+        is_current: false,
+        notification: null,
+      }),
+    ).toBe(
+      "📝 Brouillon enregistré. Ton neveu ne le verra pas tant que tu ne l'auras pas publié.",
     );
   });
 
@@ -49,5 +66,24 @@ describe("describeNewMission", () => {
     expect(
       describeNewMission({ ...mission, is_current: true, notification: null }),
     ).toBe("✅ Mission créée.");
+  });
+});
+
+describe("describePublished", () => {
+  const mission = { id: 1, title: "x", is_draft: false } as SavedMission;
+
+  it("says whether the nephew sees it now and was told", () => {
+    expect(
+      describePublished({
+        ...mission,
+        is_current: true,
+        notification: { status: "sent", devices: 1 },
+      }),
+    ).toBe("🚀 Mission publiée. 📲 Ton neveu a été prévenu.");
+    expect(
+      describePublished({ ...mission, is_current: false, notification: null }),
+    ).toBe(
+      "🚀 Mission publiée. Ton neveu la verra quand il aura terminé les missions qui passent avant.",
+    );
   });
 });

@@ -26,6 +26,7 @@ import type {
 const CONTENT_KEYS = [
   "loadingState",
   "feedbackCard",
+  "progress",
   "subtitle",
   "missionCard",
   "noMissionState",

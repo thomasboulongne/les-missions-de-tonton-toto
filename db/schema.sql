@@ -14,7 +14,11 @@ CREATE TABLE IF NOT EXISTS missions (
   setup_image_url TEXT,
   hint1 TEXT,
   hint2 TEXT,
-  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  -- Thomas's order, 1 first. The nephew works through the missions in it.
+  position INTEGER,
+  -- Drafts stay hidden from the nephew until Thomas publishes them.
+  is_draft BOOLEAN NOT NULL DEFAULT FALSE
 );
 
 -- submissions table
@@ -29,7 +33,9 @@ CREATE TABLE IF NOT EXISTS submissions (
   reviewed BOOLEAN DEFAULT FALSE,
   review_notes TEXT,
   status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'needs_work')),
-  reviewed_at TIMESTAMP WITH TIME ZONE
+  reviewed_at TIMESTAMP WITH TIME ZONE,
+  -- How many of the mission's hints the nephew opened (null: not known).
+  hints_used SMALLINT CHECK (hints_used BETWEEN 0 AND 2)
 );
 
 -- push_subscriptions: one row per device that turned notifications on.
@@ -70,6 +76,16 @@ CREATE TABLE IF NOT EXISTS native_push_tokens (
 -- Migration: devices get a role. The app adds this column by itself the
 -- first time it sends a notification or registers a device.
 -- ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS role VARCHAR(10) NOT NULL DEFAULT 'kid' CHECK (role IN ('kid', 'admin'));
+
+-- Migration: missions get an order and can be drafts. The app adds these
+-- columns by itself (netlify/lib/schema.ts) and numbers the existing
+-- missions in the order they were created.
+-- ALTER TABLE missions ADD COLUMN IF NOT EXISTS position INTEGER;
+-- ALTER TABLE missions ADD COLUMN IF NOT EXISTS is_draft BOOLEAN NOT NULL DEFAULT FALSE;
+
+-- Migration: submissions remember how many hints were opened (also added
+-- by netlify/lib/schema.ts).
+-- ALTER TABLE submissions ADD COLUMN IF NOT EXISTS hints_used SMALLINT CHECK (hints_used BETWEEN 0 AND 2);
 
 -- Index for faster lookups
 CREATE INDEX IF NOT EXISTS idx_submissions_mission_id ON submissions(mission_id);

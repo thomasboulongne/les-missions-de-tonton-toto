@@ -78,3 +78,45 @@ export function optionalMediaUrl(value: unknown, field: string): string | null {
     `${field} must be an uploaded file or an https link`,
   );
 }
+
+export function requireBoolean(value: unknown, field: string): boolean {
+  if (typeof value !== "boolean") {
+    throw new BadRequestError(`${field} must be true or false`);
+  }
+  return value;
+}
+
+/** A list of distinct ids, e.g. missions in a new order. */
+export function idList(
+  value: unknown,
+  field: string,
+  maxItems = 1_000,
+): number[] {
+  if (!Array.isArray(value)) {
+    throw new BadRequestError(`${field} must be a list`);
+  }
+  if (value.length > maxItems) {
+    throw new BadRequestError(`${field} has too many items (max ${maxItems})`);
+  }
+  const ids = value.map((item, index) => requireId(item, `${field}[${index}]`));
+  if (new Set(ids).size !== ids.length) {
+    throw new BadRequestError(`${field} lists an id twice`);
+  }
+  return ids;
+}
+
+/** A whole number from 0 to `max`, or null when left out. */
+export function optionalCount(
+  value: unknown,
+  field: string,
+  max: number,
+): number | null {
+  if (value === undefined || value === null) return null;
+  if (typeof value !== "number" || !Number.isInteger(value)) {
+    throw new BadRequestError(`${field} must be a whole number`);
+  }
+  if (value < 0 || value > max) {
+    throw new BadRequestError(`${field} must be from 0 to ${max}`);
+  }
+  return value;
+}

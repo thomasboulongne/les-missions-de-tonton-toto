@@ -122,6 +122,41 @@ async function addMission(title: string, createdAt: string): Promise<number> {
   return row.id;
 }
 
+/** What `role` gets from GET `path` on missions, as [title, ...picked]. */
+async function missionList(
+  path: string,
+  role: "admin" | "kid",
+  ...picked: string[]
+) {
+  const { status, body } = await call(missions, path, "GET", role);
+  expect(status).toBe(200);
+  return (body as unknown as Body[]).map((mission) =>
+    picked.length === 0
+      ? mission.title
+      : [mission.title, ...picked.map((field) => mission[field])],
+  );
+}
+
+const newMission = {
+  title: "Le Robot Peintre",
+  story: "Une histoire",
+  objective: "Dessine un carré",
+  constraints: ["Quatre côtés"],
+  success_criteria: ["Un carré"],
+  difficulty: "easy",
+};
+
+/** Creates a mission the way Thomas does, without notifying anyone. */
+async function postMission(fields: Record<string, unknown>) {
+  const response = await call(missions, "missions", "POST", "admin", {
+    ...newMission,
+    notify_kid: false,
+    ...fields,
+  });
+  expect(response.status).toBe(201);
+  return response.body;
+}
+
 async function addSubmission(
   missionId: number,
   status = "pending",
@@ -266,6 +301,39 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     await query(
       "DROP TABLE IF EXISTS native_push_tokens, push_subscriptions, submissions, missions CASCADE",
     );
+    // The missions and submissions tables as production has them, before
+    // missions had an order and drafts, and submissions their hints.
+    await query(`
+      CREATE TABLE missions (
+        id SERIAL PRIMARY KEY,
+        title VARCHAR(255) NOT NULL,
+        story TEXT NOT NULL,
+        objective TEXT NOT NULL,
+        constraints TEXT[] NOT NULL DEFAULT '{}',
+        success_criteria TEXT[] NOT NULL DEFAULT '{}',
+        difficulty VARCHAR(20) NOT NULL CHECK (difficulty IN ('easy', 'tricky', 'expert')),
+        banner_image_url TEXT,
+        setup_image_url TEXT,
+        hint1 TEXT,
+        hint2 TEXT,
+        created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+      )
+    `);
+    await query(`
+      CREATE TABLE submissions (
+        id SERIAL PRIMARY KEY,
+        mission_id INTEGER NOT NULL REFERENCES missions(id) ON DELETE CASCADE,
+        what_happened TEXT NOT NULL,
+        what_was_hard TEXT,
+        media_url TEXT,
+        media_url_2 TEXT,
+        submitted_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+        reviewed BOOLEAN DEFAULT FALSE,
+        review_notes TEXT,
+        status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'needs_work')),
+        reviewed_at TIMESTAMP WITH TIME ZONE
+      )
+    `);
     // The push_subscriptions table as production has it, before devices
     // had a role, with the nephew's tablet already subscribed.
     await query(`
@@ -286,6 +354,11 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     );
     // Production's database also predates the apps.
     await query("DROP TABLE native_push_tokens");
+    // Missions saved by the old app, the first one done.
+    await addMission("Deuxième", "2026-01-02");
+    const first = await addMission("Première", "2026-01-01");
+    await addMission("Troisième", "2026-01-03");
+    await addSubmission(first, "approved");
   });
 
   afterAll(async () => {
@@ -313,6 +386,19 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
     expect(body).toEqual({ kid: 1, admin: 0 });
     // The table for the apps was created on the way.
     expect(await appTokens()).toEqual([]);
+  });
+
+  it("orders the existing missions as they were created", async () => {
+    expect(
+      await missionList("missions", "kid", "position", "is_draft", "is_current"),
+    ).toEqual([
+      ["Première", 1, false, false],
+      ["Deuxième", 2, false, true],
+      ["Troisième", 3, false, false],
+    ]);
+    // A new mission goes after them.
+    const added = await postMission({ title: "Quatrième" });
+    expect(added).toMatchObject({ position: 4, is_current: false });
   });
 
   describe("", () => {
@@ -447,6 +533,28 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
           tag: `submission-${body.id}`,
         },
       ]);
+    });
+
+    it("remembers how many hints the nephew opened", async () => {
+      const missionId = await addMission("Mission 1", "2026-01-01");
+      const send = (hints: Record<string, unknown>) =>
+        call(submissions, "submissions", "POST", "kid", {
+          mission_id: missionId,
+          what_happened: "Ça roule",
+          ...hints,
+        });
+
+      const withHints = await send({ hints_used: 2 });
+      expect(withHints.body.hints_used).toBe(2);
+      expect((await send({})).body.hints_used).toBeNull();
+      expect((await send({ hints_used: 3 })).status).toBe(400);
+
+      // Thomas gets it with the submissions.
+      const { body } = await call(submissions, "submissions", "GET", "admin");
+      const listed = (body as unknown as Body[]).find(
+        (submission) => submission.id === withHints.body.id,
+      );
+      expect(listed?.hints_used).toBe(2);
     });
 
     it("refuses a submission for a mission that does not exist", async () => {
@@ -674,6 +782,132 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
       });
       expect(cleared.body.hint1).toBeNull();
     });
+
+    it("keeps drafts from the nephew until Thomas publishes them", async () => {
+      await subscribeDevices();
+      const draft = await postMission({
+        title: "Brouillon",
+        is_draft: true,
+        notify_kid: true,
+      });
+      expect(draft).toMatchObject({
+        is_draft: true,
+        is_current: false,
+        notification: null,
+      });
+      await postMission({ title: "Publiée" });
+
+      // The nephew only sees the published one.
+      expect(await missionList("missions", "kid")).toEqual(["Publiée"]);
+      const current = await call(missions, "missions?current=true", "GET", "kid");
+      expect(current.body.title).toBe("Publiée");
+      const hidden = await call(missions, `missions?id=${draft.id}`, "GET", "kid");
+      expect(hidden.status).toBe(404);
+
+      // Thomas sees both, in his order.
+      expect(await missionList("missions?drafts=true", "admin", "is_current")).toEqual([
+        ["Brouillon", false],
+        ["Publiée", true],
+      ]);
+      const own = await call(missions, `missions?id=${draft.id}`, "GET", "admin");
+      expect(own.status).toBe(200);
+
+      // Editing the draft tells the nephew nothing.
+      const edited = await call(missions, "missions", "PATCH", "admin", {
+        id: draft.id,
+        title: "Le Robot Peintre",
+        notify_kid: true,
+      });
+      expect(edited.body).toMatchObject({ is_draft: true, notification: null });
+
+      // Published, it comes first: it is his mission now, and he hears it.
+      const published = await call(missions, "missions", "PATCH", "admin", {
+        id: draft.id,
+        is_draft: false,
+        notify_kid: true,
+      });
+      expect(published.body).toMatchObject({
+        is_draft: false,
+        is_current: true,
+        notification: { status: "sent", devices: 1 },
+      });
+      expect(pushes()).toEqual([
+        {
+          endpoint: kidDevice.endpoint,
+          title: "🚀 Nouvelle mission !",
+          body: "« Le Robot Peintre » t'attend. À toi de jouer !",
+          url: "/",
+          tag: `mission-${draft.id}`,
+        },
+      ]);
+
+      // Saving a published mission again is not news.
+      const again = await call(missions, "missions", "PATCH", "admin", {
+        id: draft.id,
+        is_draft: false,
+        notify_kid: true,
+      });
+      expect(again.body.notification).toBeNull();
+      expect(pushes()).toHaveLength(1);
+    });
+
+    it("shows the nephew how far he is without spoiling what comes next", async () => {
+      const done = (await postMission({ title: "Finie" })).id;
+      const current = (await postMission({ title: "En cours" })).id;
+      await postMission({ title: "Secrète", is_draft: true });
+      const later = (await postMission({ title: "Plus tard" })).id;
+      await addSubmission(done, "approved");
+      await addSubmission(current, "needs_work");
+
+      const { status, body } = await call(
+        missions,
+        "missions?progress=true",
+        "GET",
+        "kid",
+      );
+      expect(status).toBe(200);
+      expect(body).toEqual([
+        { id: done, state: "done", title: "Finie" },
+        { id: current, state: "current", title: "En cours" },
+        { id: later, state: "upcoming", title: null },
+      ]);
+    });
+
+    it("puts the missions in the order Thomas chooses", async () => {
+      const a = (await postMission({ title: "A" })).id;
+      const b = (await postMission({ title: "B" })).id;
+      const c = (await postMission({ title: "C" })).id;
+
+      const put = await call(missions, "missions", "PUT", "admin", {
+        order: [c, a, b],
+      });
+      expect(put.status).toBe(200);
+      expect(await missionList("missions", "kid", "position")).toEqual([
+        ["C", 1],
+        ["A", 2],
+        ["B", 3],
+      ]);
+      const current = await call(missions, "missions?current=true", "GET", "kid");
+      expect(current.body.title).toBe("C");
+
+      // A new mission joins the end of the queue.
+      const d = await postMission({ title: "D" });
+      expect(d).toMatchObject({ position: 4, is_current: false });
+
+      // The order has to list every mission once, or nothing changes.
+      for (const [order, status] of [
+        [[c, a, b], 409],
+        [[c, a, b, 999], 409],
+        [[c, a, b, d.id, 999], 409],
+        [[c, a, a, d.id], 400],
+        ["c,a,b,d", 400],
+      ] as const) {
+        const refused = await call(missions, "missions", "PUT", "admin", { order });
+        expect(refused.status).toBe(status);
+      }
+      expect(await missionList("missions", "kid")).toEqual(["C", "A", "B", "D"]);
+    });
+
     describe("the Android and iOS apps", () => {
       beforeEach(configureApps);
       afterEach(unconfigureApps);

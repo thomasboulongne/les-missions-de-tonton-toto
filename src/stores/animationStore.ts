@@ -18,6 +18,7 @@ export interface AnimationElements {
   loadingState: HTMLElement | null;
   noMissionState: HTMLElement | null;
   feedbackCard: HTMLElement | null;
+  progress: HTMLElement | null;
 }
 
 interface AnimationStore {
@@ -38,6 +39,7 @@ const initialElements: AnimationElements = {
   loadingState: null,
   noMissionState: null,
   feedbackCard: null,
+  progress: null,
 };
 
 export const useAnimationStore = create<AnimationStore>((set) => ({

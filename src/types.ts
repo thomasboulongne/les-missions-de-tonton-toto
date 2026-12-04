@@ -15,6 +15,10 @@ export interface Mission {
   hint1: string | null;
   hint2: string | null;
   created_at: string;
+  /** Thomas's order, 1 first: the nephew works through the missions in it. */
+  position: number | null;
+  /** Hidden from the nephew until Thomas publishes it. */
+  is_draft: boolean;
 }
 
 export interface Submission {
@@ -29,14 +33,26 @@ export interface Submission {
   review_notes: string | null;
   status: SubmissionStatus;
   reviewed_at: string | null;
+  /** How many of the mission's hints he had opened (null: not known). */
+  hints_used: number | null;
 }
 
 export interface SubmissionWithMission extends Submission {
   mission_title: string;
 }
 
+/** One published mission, as the nephew's progress shows it. */
+export interface ProgressStep {
+  id: number;
+  state: "done" | "current" | "upcoming";
+  /** Null for the missions he hasn't reached. */
+  title: string | null;
+}
+
 export interface MissionWithSubmissions extends Mission {
   submissions: Submission[];
+  /** The one the nephew is working on. */
+  is_current: boolean;
 }
 
 export interface CreateMissionInput {
@@ -50,6 +66,8 @@ export interface CreateMissionInput {
   setup_image_url?: string;
   hint1?: string;
   hint2?: string;
+  /** Saved without the nephew seeing it (default false). */
+  is_draft?: boolean;
 }
 
 /** Fields to change on a mission; null removes an optional one. */
@@ -71,6 +89,7 @@ export interface CreateSubmissionInput {
   what_was_hard?: string;
   media_url?: string;
   media_url_2?: string;
+  hints_used?: number;
 }
 
 export interface ReviewSubmissionInput {
@@ -90,9 +109,11 @@ export interface ReviewedSubmission extends SubmissionWithMission {
   notification: PushResult | null;
 }
 
-export interface CreatedMission extends Mission {
-  /** False when older missions still come first. */
+/** A mission Thomas just created or changed. */
+export interface SavedMission extends Mission {
+  /** False for a draft, or when other missions come first. */
   is_current: boolean;
+  /** Null when the nephew wasn't told (see `notify_kid`). */
   notification: PushResult | null;
 }
 

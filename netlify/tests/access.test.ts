@@ -47,6 +47,7 @@ function req(path: string, method = "GET", cookie?: string, body?: unknown) {
 describe("access control", () => {
   it.each([
     ["missions (read)", () => missions(req("missions?current=true"))],
+    ["missions (progress)", () => missions(req("missions?progress=true"))],
     [
       "missions (create)",
       () => missions(req("missions", "POST", undefined, {})),
@@ -78,6 +79,14 @@ describe("access control", () => {
     [
       "delete a mission",
       () => missions(req("missions", "DELETE", kidCookie(), {})),
+    ],
+    [
+      "reorder the missions",
+      () => missions(req("missions", "PUT", kidCookie(), { order: [] })),
+    ],
+    [
+      "see Thomas's drafts",
+      () => missions(req("missions?drafts=true", "GET", kidCookie())),
     ],
     [
       "review a submission",

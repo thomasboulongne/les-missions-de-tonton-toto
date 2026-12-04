@@ -3,9 +3,44 @@ import { Box, Container, Heading, Text, Card, Badge, Flex, Separator } from '@ra
 import { Link } from 'react-router-dom';
 import { MissionCard } from '../components/MissionCard';
 import { DifficultyBadge } from '../components/DifficultyBadge';
+import { OptimizedImage } from '../components/OptimizedImage';
 import { getAllMissions } from '../lib/api';
+import { stickerFor } from '../lib/stickers';
+import { isVideoUrl } from '../lib/upload';
 import type { MissionWithSubmissions, SubmissionStatus } from '../types';
 import styles from './Archives.module.css';
+
+/** A photo or video he sent, shown in the page. */
+function SubmissionMedia({ url, label }: { url: string; label: string }) {
+  return (
+    <Box className={styles.mediaItem}>
+      <Text as="p" size="2" weight="bold" mb="1">
+        {label}
+      </Text>
+      {isVideoUrl(url) ? (
+        <video
+          src={url}
+          controls
+          playsInline
+          preload="metadata"
+          aria-label={label}
+          className={styles.media}
+        />
+      ) : (
+        <a href={url} target="_blank" rel="noopener noreferrer">
+          <OptimizedImage
+            src={url}
+            alt={label}
+            className={styles.media}
+            sizes="(max-width: 640px) 90vw, 400px"
+            widths={[320, 640, 800]}
+            quality={80}
+          />
+        </a>
+      )}
+    </Box>
+  );
+}
 
 function getStatusBadge(status: SubmissionStatus) {
   switch (status) {
@@ -28,8 +63,8 @@ export function Archives() {
     const fetchMissions = async () => {
       try {
         setLoading(true);
-        const data = await getAllMissions();
-        setMissions(data);
+        // In Thomas's order, the order he does them in.
+        setMissions(await getAllMissions());
       } catch {
         setError('Impossible de charger les missions');
       } finally {
@@ -63,6 +98,17 @@ export function Archives() {
   const hasApprovedSubmission = (submissions: MissionWithSubmissions['submissions']) =>
     submissions.some(s => s.status === 'approved');
 
+  const doneMissions = missions.filter((m) => hasApprovedSubmission(m.submissions));
+  // The missions he has reached, latest first. The next ones stay a surprise.
+  const reachedMissions = missions
+    .filter(
+      (m) =>
+        m.is_current ||
+        m.submissions.length > 0
+    )
+    .reverse();
+  const lockedCount = missions.length - reachedMissions.length;
+
   return (
     <Container size="3" className={styles.container}>
       <Link to="/" className={styles.backLink}>
@@ -74,8 +120,28 @@ export function Archives() {
       </Heading>
 
       <Text className={styles.subtitle}>
-        {missions.length} mission{missions.length > 1 ? 's' : ''} au total
+        {doneMissions.length} mission{doneMissions.length > 1 ? 's' : ''} réussie
+        {doneMissions.length > 1 ? 's' : ''} sur {missions.length}
       </Text>
+
+      <section className={styles.collection} aria-labelledby="collection-title">
+        <h2 id="collection-title" className={styles.collectionTitle}>
+          🎒 Ma collection d'autocollants
+        </h2>
+        {doneMissions.length === 0 ? (
+          <p className={styles.collectionEmpty}>
+            Réussis ta première mission pour gagner ton premier autocollant&nbsp;!
+          </p>
+        ) : (
+          <ul className={styles.stickers}>
+            {doneMissions.map((m) => (
+              <li key={m.id} className={styles.sticker} title={m.title} aria-label={m.title}>
+                <span aria-hidden="true">{stickerFor(m.id)}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {missions.length === 0 ? (
         <Box className={styles.emptyState}>
@@ -83,7 +149,7 @@ export function Archives() {
         </Box>
       ) : (
         <Box className={styles.missionsList}>
-          {missions.map((mission) => (
+          {reachedMissions.map((mission) => (
             <Card
               key={mission.id}
               className={`${styles.missionItem} ${hasApprovedSubmission(mission.submissions) ? styles.completed : ''}`}
@@ -96,7 +162,11 @@ export function Archives() {
                       #{mission.id}
                     </Text>
                     {hasApprovedSubmission(mission.submissions) ? (
-                      <Badge color="green" size="1">🎉 Réussi</Badge>
+                      <Badge color="green" size="1">
+                        🎉 Réussi <span aria-hidden="true">{stickerFor(mission.id)}</span>
+                      </Badge>
+                    ) : mission.is_current ? (
+                      <Badge color="cyan" size="1">🎯 En cours</Badge>
                     ) : mission.submissions.length > 0 ? (
                       <Badge color="blue" size="1">📝 Soumis</Badge>
                     ) : null}
@@ -116,7 +186,11 @@ export function Archives() {
               </Flex>
 
               {expandedMission === mission.id && (
-                <Box className={styles.expandedContent}>
+                // Videos and links inside don't fold the card.
+                <Box
+                  className={styles.expandedContent}
+                  onClick={(e) => e.stopPropagation()}
+                >
                   <Separator size="4" my="3" />
 
                   <MissionCard mission={mission} compact />
@@ -151,11 +225,20 @@ export function Archives() {
                             </Text>
                           )}
 
-                          {submission.media_url && (
+                          {(submission.media_url || submission.media_url_2) && (
                             <Box className={styles.mediaPreview}>
-                              <a href={submission.media_url} target="_blank" rel="noopener noreferrer">
-                                📷 Voir le média
-                              </a>
+                              {submission.media_url && (
+                                <SubmissionMedia
+                                  url={submission.media_url}
+                                  label="🤖 Vidéo du robot"
+                                />
+                              )}
+                              {submission.media_url_2 && (
+                                <SubmissionMedia
+                                  url={submission.media_url_2}
+                                  label="💻 Capture du programme"
+                                />
+                              )}
                             </Box>
                           )}
 
@@ -178,6 +261,14 @@ export function Archives() {
               </Text>
             </Card>
           ))}
+          {lockedCount > 0 && (
+            <Box className={styles.locked}>
+              <Text size="3">
+                🔒 Encore {lockedCount} mission{lockedCount > 1 ? 's' : ''} à débloquer. Réussis
+                ta mission en cours pour découvrir la suivante&nbsp;!
+              </Text>
+            </Box>
+          )}
         </Box>
       )}
     </Container>

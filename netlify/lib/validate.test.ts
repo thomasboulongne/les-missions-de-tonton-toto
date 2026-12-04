@@ -1,9 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { BadRequestError } from "./http";
 import {
+  idList,
   oneOf,
+  optionalCount,
   optionalMediaUrl,
   optionalString,
+  requireBoolean,
   requireId,
   requireString,
   stringArray,
@@ -71,6 +74,33 @@ describe("validate", () => {
       "/images/uploads/a b.png",
     ]) {
       expect(() => optionalMediaUrl(bad, "f")).toThrow(BadRequestError);
+    }
+  });
+
+  it("only takes true or false as booleans", () => {
+    expect(requireBoolean(true, "f")).toBe(true);
+    expect(requireBoolean(false, "f")).toBe(false);
+    for (const bad of ["true", 1, 0, null, undefined]) {
+      expect(() => requireBoolean(bad, "f")).toThrow(BadRequestError);
+    }
+  });
+
+  it("parses lists of distinct ids", () => {
+    expect(idList([3, "1", 2], "order")).toEqual([3, 1, 2]);
+    expect(idList([], "order")).toEqual([]);
+    for (const bad of [null, "1,2", { 0: 1 }, [1, 1], [1, "x"], [0]]) {
+      expect(() => idList(bad, "order")).toThrow(BadRequestError);
+    }
+    expect(() => idList([1, 2, 3], "order", 2)).toThrow(BadRequestError);
+  });
+
+  it("takes small counts, or nothing", () => {
+    expect(optionalCount(0, "f", 2)).toBe(0);
+    expect(optionalCount(2, "f", 2)).toBe(2);
+    expect(optionalCount(undefined, "f", 2)).toBeNull();
+    expect(optionalCount(null, "f", 2)).toBeNull();
+    for (const bad of [3, -1, 1.5, "1", true]) {
+      expect(() => optionalCount(bad, "f", 2)).toThrow(BadRequestError);
     }
   });
 });
