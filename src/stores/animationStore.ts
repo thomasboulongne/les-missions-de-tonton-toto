@@ -19,6 +19,8 @@ export interface AnimationElements {
   noMissionState: HTMLElement | null;
   feedbackCard: HTMLElement | null;
   progress: HTMLElement | null;
+  /** The bar with the main button, under the mission. */
+  actions: HTMLElement | null;
 }
 
 interface AnimationStore {
@@ -40,6 +42,7 @@ const initialElements: AnimationElements = {
   noMissionState: null,
   feedbackCard: null,
   progress: null,
+  actions: null,
 };
 
 export const useAnimationStore = create<AnimationStore>((set) => ({
