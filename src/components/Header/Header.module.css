@@ -1,12 +1,17 @@
 .header {
-  margin-bottom: 0;
   position: relative;
-  margin-bottom: 20vw;
+  /* Grows with the screen, within limits: big enough to enjoy on a phone,
+     small enough that the mission shows on the first screen of a desktop. */
+  --banner-height: clamp(150px, 30vw, 340px);
+  margin-bottom: clamp(1.5rem, 4vw, 2.5rem);
 }
 
+/* The title sits in the white arch, just under the purple triangle. The
+   drawing scales with the width and stays centred on the banner's middle, so
+   a point of the drawing sits at (banner height / 2 + a share of the width):
+   4.6% of the width (a percentage margin follows the width) is that point
+   for "just under the triangle", on every screen size. */
 .title {
-  position: absolute;
-  left: 50%;
-  bottom: -5vw;
-  translate: -50% 50%;
+  position: relative;
+  margin: calc(4.6% - var(--banner-height) / 2) auto 0;
 }

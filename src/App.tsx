@@ -5,8 +5,6 @@ import { Archives } from "./routes/Archives";
 import { Admin } from "./routes/Admin";
 import { RequireAccess, SessionProvider } from "./components/Auth";
 import { NativeApp } from "./components/NativeApp";
-import "@radix-ui/themes/styles.css";
-import "./styles/global.css";
 
 export function App() {
   return (
