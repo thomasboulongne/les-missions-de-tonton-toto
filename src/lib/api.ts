@@ -5,6 +5,9 @@ import type {
   SubmissionWithMission,
   CreateMissionInput,
   CreateSubmissionInput,
+  CreatedMission,
+  PushDevices,
+  ReviewedSubmission,
   ReviewSubmissionInput,
 } from "../types";
 
@@ -76,8 +79,10 @@ export function getMission(id: number): Promise<MissionWithSubmissions> {
   return request<MissionWithSubmissions>(`missions?id=${id}`);
 }
 
-export function createMission(data: CreateMissionInput): Promise<Mission> {
-  return request<Mission>("missions", jsonBody("POST", data));
+export function createMission(
+  data: CreateMissionInput & { notify_kid?: boolean },
+): Promise<CreatedMission> {
+  return request<CreatedMission>("missions", jsonBody("POST", data));
 }
 
 export function updateMission(
@@ -117,11 +122,16 @@ export function createSubmission(
 export function reviewSubmission(
   id: number,
   data: ReviewSubmissionInput,
-): Promise<SubmissionWithMission> {
-  return request<SubmissionWithMission>(
+): Promise<ReviewedSubmission> {
+  return request<ReviewedSubmission>(
     "submissions",
     jsonBody("PATCH", { id, ...data }),
   );
+}
+
+/** How many devices get notifications (admin only). */
+export function getPushDevices(): Promise<PushDevices> {
+  return request<PushDevices>("push-subscriptions");
 }
 
 export function getUnreadReviews(

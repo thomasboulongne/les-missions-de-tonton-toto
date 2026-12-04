@@ -32,12 +32,15 @@ CREATE TABLE IF NOT EXISTS submissions (
   reviewed_at TIMESTAMP WITH TIME ZONE
 );
 
--- push_subscriptions table for web push notifications
+-- push_subscriptions: one row per device that turned notifications on.
+-- role says whose device it is: 'kid' devices hear about reviews and new
+-- missions, 'admin' devices hear about new submissions.
 CREATE TABLE IF NOT EXISTS push_subscriptions (
   id SERIAL PRIMARY KEY,
   endpoint TEXT UNIQUE NOT NULL,
   p256dh TEXT NOT NULL,
   auth TEXT NOT NULL,
+  role VARCHAR(10) NOT NULL DEFAULT 'kid' CHECK (role IN ('kid', 'admin')),
   created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
 );
 
@@ -48,6 +51,10 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
 -- ALTER TABLE submissions ADD COLUMN IF NOT EXISTS status VARCHAR(20) DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'needs_work'));
 -- ALTER TABLE submissions ADD COLUMN IF NOT EXISTS reviewed_at TIMESTAMP WITH TIME ZONE;
 -- UPDATE submissions SET status = 'approved' WHERE reviewed = true AND status IS NULL;
+
+-- Migration: devices get a role. The app adds this column by itself the
+-- first time it sends a notification or registers a device.
+-- ALTER TABLE push_subscriptions ADD COLUMN IF NOT EXISTS role VARCHAR(10) NOT NULL DEFAULT 'kid' CHECK (role IN ('kid', 'admin'));
 
 -- Index for faster lookups
 CREATE INDEX IF NOT EXISTS idx_submissions_mission_id ON submissions(mission_id);

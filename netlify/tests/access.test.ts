@@ -83,6 +83,10 @@ describe("access control", () => {
       "review a submission",
       () => submissions(req("submissions", "PATCH", kidCookie(), {})),
     ],
+    [
+      "list notification devices",
+      () => pushSubscriptions(req("push-subscriptions", "GET", kidCookie())),
+    ],
   ])("the nephew cannot %s", async (_name, call) => {
     expect((await call()).status).toBe(401);
   });

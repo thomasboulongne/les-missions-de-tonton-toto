@@ -47,6 +47,12 @@ export async function readJson(req: Request): Promise<Record<string, unknown>> {
   return body as Record<string, unknown>;
 }
 
+// Database errors caused by the request rather than by the server, by
+// Postgres error code.
+const REQUEST_DB_ERRORS: Record<string, string> = {
+  "23503": "A referenced record does not exist", // foreign_key_violation
+};
+
 /**
  * Run a handler and map thrown errors to responses: validation errors
  * become 400s, anything else a generic 500.
@@ -60,6 +66,10 @@ export async function handle(
   } catch (error) {
     if (error instanceof BadRequestError) {
       return errorResponse(400, error.message);
+    }
+    const code = (error as { code?: unknown } | null)?.code;
+    if (typeof code === "string" && code in REQUEST_DB_ERRORS) {
+      return errorResponse(400, REQUEST_DB_ERRORS[code]);
     }
     return serverError(scope, error);
   }

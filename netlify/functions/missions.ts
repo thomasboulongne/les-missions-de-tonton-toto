@@ -1,6 +1,8 @@
 import { neon } from "@neondatabase/serverless";
 import { authorize } from "../lib/auth";
 import { errorResponse, handle, json, readJson } from "../lib/http";
+import { currentMission } from "../lib/missions";
+import { newMissionMessage, notify, type PushResult } from "../lib/push";
 import {
   oneOf,
   optionalMediaUrl,
@@ -61,17 +63,7 @@ export default async (req: Request) =>
       }
 
       if (url.searchParams.get("current") === "true") {
-        // The current mission is the oldest one without an approved submission.
-        const missions = await sql`
-          SELECT m.* FROM missions m
-          WHERE NOT EXISTS (
-            SELECT 1 FROM submissions s
-            WHERE s.mission_id = m.id AND s.status = 'approved'
-          )
-          ORDER BY m.created_at ASC
-          LIMIT 1
-        `;
-        return json(missions[0] ?? null);
+        return json(await currentMission(sql));
       }
 
       const missions =
@@ -97,7 +89,20 @@ export default async (req: Request) =>
         VALUES (${m.title}, ${m.story}, ${m.objective}, ${m.constraints}, ${m.success_criteria}, ${m.difficulty}, ${m.banner_image_url}, ${m.setup_image_url}, ${m.hint1}, ${m.hint2})
         RETURNING *
       `;
-      return json(result[0], 201);
+      const mission = result[0];
+
+      // A new mission only reaches the nephew once the ones before it are
+      // done, so only tell him now if it is the one he will see.
+      const isCurrent = (await currentMission(sql))?.id === mission.id;
+      let notification: PushResult | null = null;
+      if (body.notify_kid === true && isCurrent) {
+        notification = await notify(
+          sql,
+          "kid",
+          newMissionMessage({ id: mission.id, title: mission.title }),
+        );
+      }
+      return json({ ...mission, is_current: isCurrent, notification }, 201);
     }
 
     if (req.method === "PATCH") {

@@ -48,7 +48,19 @@ interface MockApi {
   unread?: SubmissionWithMission[];
   submissions?: SubmissionWithMission[];
   all?: unknown[];
+  /** null: the server has no VAPID keys. */
+  vapidKey?: string | null;
+  pushDevices?: { kid: number; admin: number };
 }
+
+/** A well-formed VAPID public key (65 bytes, base64url). */
+export const VAPID_KEY = Buffer.alloc(65, 4).toString("base64url");
+
+export const adminSession: MockSession = {
+  role: "admin",
+  familyCodeRequired: true,
+  adminConfigured: true,
+};
 
 export const kidSession: MockSession = {
   role: "kid",
@@ -74,7 +86,113 @@ export async function mockApi(page: Page, api: MockApi) {
       body = api.unread ?? [];
     } else if (path === "submissions") {
       body = api.submissions ?? [];
+    } else if (path === "vapid-public-key") {
+      if (api.vapidKey === null) {
+        return route.fulfill({ status: 503, json: { error: "not configured" } });
+      }
+      body = { publicKey: api.vapidKey ?? VAPID_KEY };
+    } else if (path === "push-subscriptions") {
+      body =
+        route.request().method() === "GET"
+          ? (api.pushDevices ?? { kid: 0, admin: 0 })
+          : { success: true };
     }
     return route.fulfill({ json: body });
+  });
+}
+
+type Permission = "default" | "granted" | "denied";
+
+interface FakePush {
+  /** Notification.permission when the page loads. */
+  permission?: Permission;
+  /** What the permission prompt answers. */
+  answer?: Permission;
+  /** Whether this device already has a push subscription. */
+  subscribed?: boolean;
+}
+
+/**
+ * Stands in for the browser's notification APIs, which headless browsers
+ * don't provide in a usable way.
+ */
+export async function fakePush(page: Page, options: FakePush = {}) {
+  await page.addInitScript(
+    ({ permission, answer, subscribed, key }) => {
+      const decode = (base64url: string) => {
+        const base64 = base64url.replace(/-/g, "+").replace(/_/g, "/");
+        const raw = atob(base64 + "=".repeat((4 - (base64.length % 4)) % 4));
+        return Uint8Array.from(raw, (c) => c.charCodeAt(0)).buffer;
+      };
+      let current = permission;
+      const makeSubscription = (applicationServerKey: ArrayBuffer) => ({
+        endpoint: "https://push.example/this-device",
+        options: { applicationServerKey },
+        toJSON: () => ({
+          endpoint: "https://push.example/this-device",
+          keys: { p256dh: "p256dh-key", auth: "auth-secret" },
+        }),
+        unsubscribe: async () => {
+          state.subscription = null;
+          return true;
+        },
+      });
+      const state: { subscription: ReturnType<typeof makeSubscription> | null } =
+        { subscription: subscribed ? makeSubscription(decode(key)) : null };
+
+      // These run in the page, where globalThis is the window.
+      Object.defineProperty(globalThis, "Notification", {
+        configurable: true,
+        value: class {
+          static get permission() {
+            return current;
+          }
+          static async requestPermission() {
+            current = answer;
+            return current;
+          }
+        },
+      });
+      Object.defineProperty(globalThis, "PushManager", {
+        configurable: true,
+        value: class {},
+      });
+      const registration = {
+        pushManager: {
+          getSubscription: async () => state.subscription,
+          subscribe: async (options: { applicationServerKey: Uint8Array }) => {
+            state.subscription = makeSubscription(
+              options.applicationServerKey.buffer as ArrayBuffer,
+            );
+            return state.subscription;
+          },
+        },
+      };
+      Object.defineProperty(navigator, "serviceWorker", {
+        configurable: true,
+        value: {
+          ready: Promise.resolve(registration),
+          getRegistration: async () => registration,
+          register: async () => registration,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        },
+      });
+    },
+    {
+      permission: options.permission ?? "default",
+      answer: options.answer ?? "granted",
+      subscribed: options.subscribed ?? false,
+      key: VAPID_KEY,
+    },
+  );
+}
+
+/** Removes the push APIs, like Safari on an iPhone outside the home screen. */
+export async function withoutPush(page: Page) {
+  await page.addInitScript(() => {
+    const page = globalThis as Record<string, unknown>;
+    delete page.PushManager;
+    delete page.Notification;
   });
 }

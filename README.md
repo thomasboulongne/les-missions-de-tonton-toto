@@ -8,7 +8,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Indices progressifs** : Deux indices cachés que l'enfant peut révéler progressivement
 - **Soumission de mission** : Formulaire pour décrire comment s'est passée la mission
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
-- **Notifications push** : L'enfant reçoit une notification quand sa mission est revue (même si l'app est fermée)
+- **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
 - **Archives** : Historique de toutes les missions avec leurs soumissions et statuts
 - **Administration** : Création de missions, review avec "Approuver" / "À retravailler" + message personnalisé
 
@@ -62,7 +62,16 @@ Le bouton « Envoyer ! » reste désactivé tant qu'un envoi est en cours.
 
 ## Configuration des notifications push
 
-Pour activer les notifications push (informer l'enfant quand sa mission est validée) :
+Qui reçoit quoi :
+
+| Événement                                   | Prévenu        | Ouvre     |
+| ------------------------------------------- | -------------- | --------- |
+| L'enfant envoie une mission                 | Tonton Toto    | `/admin`  |
+| Mission validée ou « à retravailler »       | l'enfant       | `/`       |
+| Nouveau message sur une mission déjà revue  | l'enfant       | `/`       |
+| Nouvelle mission (si c'est la mission en cours et que la case est cochée) | l'enfant | `/` |
+
+Chaque appareil est enregistré avec le rôle de la session qui active les notifications : un appareil connecté en admin reçoit les notifications de Tonton Toto, les autres celles de l'enfant. L'app ajoute elle-même la colonne `role` à la table `push_subscriptions` la première fois (les appareils déjà inscrits restent ceux de l'enfant).
 
 1. Générer les clés VAPID :
 
@@ -76,18 +85,32 @@ Pour activer les notifications push (informer l'enfant quand sa mission est vali
    - `VAPID_PRIVATE_KEY` : la clé privée générée
    - `VAPID_SUBJECT` : une URL mailto (ex: `mailto:tonton@example.com`)
 
-3. Les notifications fonctionneront automatiquement sur les navigateurs compatibles (Chrome, Edge, Firefox)
+   Sans ces trois variables, l'app ne propose pas les notifications, et la page admin le signale.
+
+3. Activer les notifications sur chaque appareil :
+
+   - **Enfant** : bouton « 🔔 Préviens-moi… » sur l'écran d'attente, ou juste après avoir envoyé une mission.
+   - **Tonton Toto** : carte « 🔔 Notifications » en haut de la page admin. Elle indique aussi si l'enfant les a activées.
+   - **iPhone / iPad** : Safari n'envoie des notifications qu'aux apps ajoutées à l'écran d'accueil (Partager puis « Sur l'écran d'accueil »), ouvertes depuis l'icône. L'app l'explique quand c'est le cas. Il faut ressaisir le code famille dans l'app installée.
+
+Après chaque validation, la page admin indique si l'enfant a bien été prévenu.
 
 ## Tests
 
 ```bash
 npm run lint      # ESLint
 npm run build     # vérification des types + build de production
-npm test          # tests unitaires (Vitest) : authentification, validation, contrôle d'accès des fonctions
+npm test          # tests unitaires (Vitest) : authentification, validation, contrôle d'accès, notifications
 npm run test:e2e  # tests Playwright sur le build de production, avec une API simulée
 ```
 
-La CI GitHub Actions lance tout cela sur chaque pull request.
+Les tests de base de données (`netlify/tests/database.test.ts`) font tourner les fonctions sur un vrai PostgreSQL. Ils ne s'exécutent que si `TEST_DATABASE_URL` pointe vers une base de test, dont ils effacent les tables :
+
+```bash
+TEST_DATABASE_URL=postgres://postgres@localhost:5432/tonton_test npm test
+```
+
+La CI GitHub Actions lance tout cela sur chaque pull request, avec un service PostgreSQL pour les tests de base de données.
 
 ## Déploiement sur Netlify
 
@@ -99,33 +122,48 @@ La CI GitHub Actions lance tout cela sur chaque pull request.
 
 ```
 src/
-├── components/         # Composants réutilisables
+├── components/
+│   ├── Auth/               # Code famille, mot de passe admin, session
 │   ├── DifficultyBadge/
-│   ├── FeedbackCard/   # Carte de feedback après review
+│   ├── FeedbackCard/       # Carte de feedback après review
 │   ├── HintsSection/
+│   ├── MediaUpload/        # Envoi de photos et vidéos avec progression
 │   ├── MissionCard/
 │   ├── MissionForm/
+│   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
 │   └── SubmissionDialog/
+├── hooks/
+│   └── useHomeAnimations.ts
 ├── lib/
-│   ├── api.ts           # Client API
-│   └── pushNotifications.ts  # Helpers notifications push
+│   ├── api.ts                # Client API
+│   ├── auth.ts               # Connexion / déconnexion
+│   ├── notificationResult.ts # « Ton neveu a été prévenu » côté admin
+│   ├── pushNotifications.ts  # Abonnement aux notifications sur l'appareil
+│   └── upload.ts             # Envoi des fichiers (morceaux, réduction des photos)
 ├── routes/
 │   ├── Home.tsx        # Page d'accueil (mission en cours + feedback)
 │   ├── Archives.tsx    # Archives des missions
-│   └── Admin.tsx       # Administration (approve/needs_work)
+│   └── Admin.tsx       # Administration (missions, reviews, notifications)
 ├── styles/
-│   └── global.css      # Styles globaux
-└── types.ts            # Types TypeScript
+│   └── global.css
+└── types.ts
 
 netlify/
-└── functions/
-    ├── missions.ts          # API missions
-    ├── submissions.ts       # API soumissions + push notifications
-    ├── push-subscriptions.ts # Gestion des abonnements push
-    └── vapid-public-key.ts  # Clé publique VAPID
+├── functions/
+│   ├── auth.ts               # Connexion, session
+│   ├── images.ts             # Lecture des photos et vidéos (redimensionnement, Range)
+│   ├── missions.ts           # API missions
+│   ├── submissions.ts        # API soumissions + notifications
+│   ├── upload.ts             # Envoi des fichiers dans Netlify Blobs
+│   ├── push-subscriptions.ts # Appareils inscrits aux notifications
+│   └── vapid-public-key.ts   # Clé publique VAPID
+├── lib/                      # Code partagé : auth, validation, médias, notifications
+└── tests/                    # Contrôle d'accès, tests sur PostgreSQL
+
+e2e/                    # Tests Playwright
 
 public/
-└── custom-sw.js        # Service worker pour push notifications
+└── custom-sw.js        # Service worker : notifications push
 
 db/
 └── schema.sql          # Schéma de la base de données
@@ -157,6 +195,7 @@ db/
 | `/.netlify/functions/upload?step=chunk`                | PUT     | Envoyer un morceau (`uploadId`, `index`)                      |
 | `/.netlify/functions/upload?step=complete`             | POST    | Terminer l'envoi (`uploadId`), renvoie l'URL                  |
 | `/images/<clé>`                                        | GET     | Lire une image (options `w`, `h`, `q`, `f`, `fit`) ou une vidéo |
+| `/.netlify/functions/push-subscriptions`               | GET     | Nombre d'appareils inscrits, par rôle (admin)                 |
 | `/.netlify/functions/push-subscriptions`               | POST    | S'abonner aux notifications push                              |
 | `/.netlify/functions/push-subscriptions`               | DELETE  | Se désabonner des notifications push                          |
 | `/.netlify/functions/vapid-public-key`                 | GET     | Obtenir la clé publique VAPID                                 |

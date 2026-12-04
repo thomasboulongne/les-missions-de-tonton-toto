@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Button,
+  Checkbox,
   Flex,
   Text,
   TextArea,
@@ -10,6 +11,7 @@ import {
   Heading,
 } from "@radix-ui/themes";
 import { createMission, updateMission } from "../../lib/api";
+import { describeNewMission } from "../../lib/notificationResult";
 import { MediaUpload } from "../MediaUpload";
 import type { CreateMissionInput, Difficulty, Mission } from "../../types";
 import styles from "./MissionForm.module.css";
@@ -43,9 +45,10 @@ export function MissionForm({
   const [setupImageUrl, setSetupImageUrl] = useState("");
   const [hint1, setHint1] = useState("");
   const [hint2, setHint2] = useState("");
+  const [notifyKid, setNotifyKid] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState<string | null>(null);
 
   // Populate form when editing
   useEffect(() => {
@@ -109,19 +112,20 @@ export function MissionForm({
 
         if (isEditing) {
           await updateMission(mission.id, data);
+          setSuccess("✅ Mission mise à jour !");
         } else {
-          await createMission(data);
-        }
-        setSuccess(true);
-
-        if (!isEditing) {
+          const created = await createMission({
+            ...data,
+            notify_kid: notifyKid,
+          });
+          setSuccess(describeNewMission(created));
           resetForm();
         }
 
         setTimeout(() => {
-          setSuccess(false);
+          setSuccess(null);
           onSuccess?.();
-        }, 2000);
+        }, 4000);
       } catch {
         setError(
           isEditing
@@ -145,6 +149,7 @@ export function MissionForm({
       setupImageUrl,
       hint1,
       hint2,
+      notifyKid,
       onSuccess,
     ]
   );
@@ -167,15 +172,6 @@ export function MissionForm({
           </Button>
         )}
       </Flex>
-
-      {success && (
-        <Box className={styles.successMessage}>
-          ✅{" "}
-          {isEditing
-            ? "Mission mise à jour avec succès !"
-            : "Mission créée avec succès !"}
-        </Box>
-      )}
 
       <form onSubmit={handleSubmit}>
         <Flex direction="column" gap="4">
@@ -306,10 +302,28 @@ export function MissionForm({
             />
           </Box>
 
+          {!isEditing && (
+            <Text as="label" size="2">
+              <Flex gap="2" align="center">
+                <Checkbox
+                  checked={notifyKid}
+                  onCheckedChange={(checked) => setNotifyKid(checked === true)}
+                />
+                🔔 Envoyer une notification à mon neveu
+              </Flex>
+            </Text>
+          )}
+
           {error && (
-            <Text color="red" size="2">
+            <Text color="red" size="2" role="alert">
               {error}
             </Text>
+          )}
+
+          {success && (
+            <Box className={styles.successMessage} role="status">
+              {success}
+            </Box>
           )}
 
           <Button

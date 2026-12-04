@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   Box,
   Container,
@@ -16,18 +16,27 @@ import { Link } from "react-router-dom";
 import { MissionForm } from "../components/MissionForm";
 import { DifficultyBadge } from "../components/DifficultyBadge";
 import { OptimizedImage } from "../components/OptimizedImage";
+import { NotificationToggle } from "../components/NotificationToggle";
 import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
 import { isVideoUrl } from "../lib/upload";
+import { describeReview } from "../lib/notificationResult";
+import {
+  clearAppBadge,
+  onPushMessage,
+  syncPushSubscription,
+} from "../lib/pushNotifications";
 import {
   getSubmissions,
   reviewSubmission,
   getAllMissions,
   deleteMission,
+  getPushDevices,
 } from "../lib/api";
 import type {
   MissionWithSubmissions,
   Mission,
+  PushDevices,
   SubmissionStatus,
   SubmissionWithMission,
 } from "../types";
@@ -39,52 +48,92 @@ export function Admin() {
   const [missions, setMissions] = useState<MissionWithSubmissions[]>([]);
   const [loading, setLoading] = useState(true);
   const [reviewNotes, setReviewNotes] = useState<Record<number, string>>({});
+  const [notices, setNotices] = useState<
+    Record<number, { ok: boolean; text: string }>
+  >({});
+  const [pushDevices, setPushDevices] = useState<PushDevices | null>(null);
   const [editingMission, setEditingMission] = useState<Mission | null>(null);
 
-  const fetchData = async () => {
+  // `silent` refreshes keep the lists (and the scroll position) on screen.
+  const fetchData = useCallback(async (silent = false) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [submissionsData, missionsData] = await Promise.all([
         getSubmissions(),
         getAllMissions(),
       ]);
-      setSubmissions(submissionsData as SubmissionWithMission[]);
+      setSubmissions(submissionsData);
       setMissions(missionsData);
     } catch (err) {
       console.error("Error fetching data:", err);
     } finally {
       setLoading(false);
     }
-  };
+    getPushDevices().then(setPushDevices, () => setPushDevices(null));
+  }, []);
 
   useEffect(() => {
     fetchData();
+  }, [fetchData]);
+
+  useEffect(() => {
+    syncPushSubscription();
+    clearAppBadge();
   }, []);
 
-  const handleReview = async (id: number, status: SubmissionStatus) => {
-    try {
-      await reviewSubmission(id, {
-        status,
-        review_notes: reviewNotes[id] || undefined,
-      });
-      await fetchData();
-    } catch (err) {
-      console.error("Error reviewing submission:", err);
-    }
-  };
+  // New submissions show up when a notification arrives or when Thomas
+  // comes back to the app.
+  useEffect(() => {
+    const refresh = () => {
+      fetchData(true);
+      clearAppBadge();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    const stopListening = onPushMessage(refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stopListening();
+    };
+  }, [fetchData]);
 
-  const handleSaveNotes = async (
-    id: number,
-    currentStatus: SubmissionStatus
+  const handleReview = async (
+    submission: SubmissionWithMission,
+    status: SubmissionStatus
   ) => {
+    const id = submission.id;
     try {
-      await reviewSubmission(id, {
-        status: currentStatus,
-        review_notes: reviewNotes[id] || undefined,
+      const reviewed = await reviewSubmission(id, {
+        status,
+        // Left out when untouched, so the saved message is kept.
+        review_notes: reviewNotes[id],
       });
-      await fetchData();
+      setNotices((all) => ({
+        ...all,
+        [id]: { ok: true, text: describeReview(reviewed.notification) },
+      }));
+      // Show the saved answer right away, then drop the local draft.
+      setSubmissions((all) =>
+        all.map((s) => (s.id === id ? { ...s, ...reviewed } : s))
+      );
+      setReviewNotes((all) => {
+        const rest = { ...all };
+        delete rest[id];
+        return rest;
+      });
+      await fetchData(true);
     } catch (err) {
-      console.error("Error saving notes:", err);
+      setNotices((all) => ({
+        ...all,
+        [id]: {
+          ok: false,
+          text: `Impossible d'enregistrer : ${
+            err instanceof Error ? err.message : "erreur inconnue"
+          }`,
+        },
+      }));
     }
   };
 
@@ -92,7 +141,7 @@ export function Admin() {
     if (!confirm("Supprimer cette mission et toutes ses soumissions ?")) return;
     try {
       await deleteMission(id);
-      await fetchData();
+      await fetchData(true);
     } catch (err) {
       console.error("Error deleting mission:", err);
     }
@@ -104,7 +153,7 @@ export function Admin() {
 
   const handleEditSuccess = async () => {
     setEditingMission(null);
-    await fetchData();
+    await fetchData(true);
   };
 
   const handleCancelEdit = () => {
@@ -147,6 +196,20 @@ export function Admin() {
         🔧 Administration
       </Heading>
 
+      <Card className={styles.notificationsCard} mb="4">
+        <Heading size="3" mb="2">
+          🔔 Notifications
+        </Heading>
+        <NotificationToggle variant="admin" />
+        {pushDevices && (
+          <Text as="p" size="2" color="gray" mt="2">
+            {pushDevices.kid > 0
+              ? `📱 Ton neveu reçoit les notifications sur ${pushDevices.kid} appareil${pushDevices.kid > 1 ? "s" : ""}.`
+              : "📱 Ton neveu n'a pas encore activé les notifications : il verra tes réponses en ouvrant l'app."}
+          </Text>
+        )}
+      </Card>
+
       {!session.familyCodeRequired && (
         <Callout.Root color="orange" mb="4">
           <Callout.Text>
@@ -177,7 +240,7 @@ export function Admin() {
 
         <Box pt="4">
           <Tabs.Content value="new">
-            <MissionForm onSuccess={fetchData} />
+            <MissionForm onSuccess={() => fetchData(true)} />
           </Tabs.Content>
 
           <Tabs.Content value="missions">
@@ -447,7 +510,7 @@ export function Admin() {
                             <Button
                               color="green"
                               onClick={() =>
-                                handleReview(submission.id, "approved")
+                                handleReview(submission, "approved")
                               }
                             >
                               🎉 Approuver
@@ -455,7 +518,7 @@ export function Admin() {
                             <Button
                               color="orange"
                               onClick={() =>
-                                handleReview(submission.id, "needs_work")
+                                handleReview(submission, "needs_work")
                               }
                             >
                               💪 À retravailler
@@ -468,7 +531,7 @@ export function Admin() {
                               variant="soft"
                               color="orange"
                               onClick={() =>
-                                handleReview(submission.id, "needs_work")
+                                handleReview(submission, "needs_work")
                               }
                             >
                               💪 Changer en "À retravailler"
@@ -476,7 +539,7 @@ export function Admin() {
                             <Button
                               variant="soft"
                               onClick={() =>
-                                handleReview(submission.id, "pending")
+                                handleReview(submission, "pending")
                               }
                             >
                               ↩ Remettre en attente
@@ -488,7 +551,7 @@ export function Admin() {
                             <Button
                               color="green"
                               onClick={() =>
-                                handleReview(submission.id, "approved")
+                                handleReview(submission, "approved")
                               }
                             >
                               🎉 Approuver
@@ -496,7 +559,7 @@ export function Admin() {
                             <Button
                               variant="soft"
                               onClick={() =>
-                                handleReview(submission.id, "pending")
+                                handleReview(submission, "pending")
                               }
                             >
                               ↩ Remettre en attente
@@ -506,12 +569,23 @@ export function Admin() {
                         <Button
                           variant="soft"
                           onClick={() =>
-                            handleSaveNotes(submission.id, submission.status)
+                            handleReview(submission, submission.status)
                           }
                         >
                           💾 Sauvegarder le message
                         </Button>
                       </Flex>
+                      {notices[submission.id] && (
+                        <Text
+                          as="p"
+                          size="2"
+                          mt="2"
+                          color={notices[submission.id].ok ? "green" : "red"}
+                          role={notices[submission.id].ok ? "status" : "alert"}
+                        >
+                          {notices[submission.id].text}
+                        </Text>
+                      )}
                     </Box>
                   </Card>
                 ))}

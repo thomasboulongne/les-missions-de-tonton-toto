@@ -62,5 +62,29 @@ export interface CreateSubmissionInput {
 
 export interface ReviewSubmissionInput {
   status: SubmissionStatus;
+  /** Left out: keep the current message. Empty: remove it. */
   review_notes?: string;
+}
+
+/** What happened to the notification an action sent (see netlify/lib/push.ts). */
+export interface PushResult {
+  status: 'sent' | 'no-devices' | 'failed' | 'off';
+  devices: number;
+}
+
+export interface ReviewedSubmission extends SubmissionWithMission {
+  /** Null when the review didn't change anything for the nephew. */
+  notification: PushResult | null;
+}
+
+export interface CreatedMission extends Mission {
+  /** False when older missions still come first. */
+  is_current: boolean;
+  notification: PushResult | null;
+}
+
+/** Devices that receive notifications, per role. */
+export interface PushDevices {
+  kid: number;
+  admin: number;
 }

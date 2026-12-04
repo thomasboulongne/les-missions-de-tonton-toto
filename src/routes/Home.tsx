@@ -6,14 +6,18 @@ import { HintsSection } from "../components/HintsSection";
 import { SubmissionDialog } from "../components/SubmissionDialog";
 import { FeedbackCard } from "../components/FeedbackCard";
 import { Header } from "../components/Header";
+import { NotificationToggle } from "../components/NotificationToggle";
 import {
   getCurrentMission,
   getMissionSubmission,
   getUnreadReviews,
 } from "../lib/api";
 import {
+  clearAppBadge,
   getLastSeenReviewTime,
   markReviewsAsSeen,
+  onPushMessage,
+  syncPushSubscription,
 } from "../lib/pushNotifications";
 import { useHomeAnimations } from "../hooks/useHomeAnimations";
 import { useAnimationStore } from "../stores/animationStore";
@@ -100,17 +104,28 @@ export function Home() {
     checkUnreadReviews();
   }, [fetchMission, checkUnreadReviews]);
 
-  // Refresh when the app comes back to the foreground (e.g. after tapping
-  // a push notification while the app was open in the background).
   useEffect(() => {
+    syncPushSubscription();
+    clearAppBadge();
+  }, []);
+
+  // Refresh when the app comes back to the foreground (e.g. after tapping a
+  // notification) or when a notification arrives while it is open.
+  useEffect(() => {
+    const refresh = () => {
+      fetchMission(true);
+      checkUnreadReviews();
+      clearAppBadge();
+    };
     const onVisible = () => {
-      if (document.visibilityState === "visible") {
-        fetchMission(true);
-        checkUnreadReviews();
-      }
+      if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
-    return () => document.removeEventListener("visibilitychange", onVisible);
+    const stopListening = onPushMessage(refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      stopListening();
+    };
   }, [fetchMission, checkUnreadReviews]);
 
   const latestUnreadReview = unreadReviews[0] ?? null;
@@ -194,6 +209,7 @@ export function Home() {
                 Tu as terminé toutes les missions disponibles. Reviens bientôt
                 pour de nouvelles aventures !
               </Text>
+              <NotificationToggle variant="kid-mission" />
               <Link to="/missions">
                 <Button
                   size="3"
@@ -221,9 +237,7 @@ export function Home() {
               <Text size="3" color="gray">
                 Tonton Toto examine ta mission...
               </Text>
-              <Text size="2" color="gray">
-                Tu recevras une notification quand ce sera prêt !
-              </Text>
+              <NotificationToggle variant="kid-review" />
               <Link to="/missions">
                 <Button
                   size="3"
@@ -282,16 +296,20 @@ export function Home() {
                   </Button>
                 </Link>
               </Flex>
-
-              <SubmissionDialog
-                missionId={mission.id}
-                missionTitle={mission.title}
-                open={dialogOpen}
-                onOpenChange={setDialogOpen}
-                onSuccess={handleSubmitted}
-              />
             </>
           )}
+
+        {/* Outside the views above: it stays open on its success screen
+            while the page behind it switches to "waiting for review". */}
+        {mission && (
+          <SubmissionDialog
+            missionId={mission.id}
+            missionTitle={mission.title}
+            open={dialogOpen}
+            onOpenChange={setDialogOpen}
+            onSuccess={handleSubmitted}
+          />
+        )}
       </Container>
     </div>
   );
