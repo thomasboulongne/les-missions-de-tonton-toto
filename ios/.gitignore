@@ -11,3 +11,6 @@ capacitor-cordova-ios-plugins
 # Generated Config files
 App/App/capacitor.config.json
 App/App/config.xml
+
+# Signing settings of one Mac (see App/Signing.xcconfig)
+App/Local.xcconfig

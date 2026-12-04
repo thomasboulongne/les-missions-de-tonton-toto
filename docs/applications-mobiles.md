@@ -46,7 +46,7 @@ Tout le code est prêt et la CI construit les deux apps (workflow « Apps »). I
 
 ### iPhone et iPad
 
-1. **Apple Developer Program** (99 € par an) sur [developer.apple.com/programs](https://developer.apple.com/programs/). Indispensable pour les notifications : un compte Apple gratuit ne peut pas en recevoir, et ses apps expirent au bout de 7 jours.
+1. **Apple Developer Program** (99 € par an) sur [developer.apple.com/programs](https://developer.apple.com/programs/). Indispensable pour les notifications : un compte Apple gratuit ne peut pas en recevoir, et ses apps expirent au bout de 7 jours (voir plus bas la version d'essai).
 
 2. **Clé APNs**, pour que Netlify puisse envoyer les notifications :
    1. [Certificates, Identifiers & Profiles > Keys](https://developer.apple.com/account/resources/authkeys/list), bouton **+**.
@@ -65,9 +65,33 @@ Tout le code est prêt et la CI construit les deux apps (workflow « Apps »). I
    npx cap open ios
    ```
 
-   Dans Xcode : cible **App**, onglet **Signing & Capabilities**, choisir ton équipe (**Team**) ; la capacité **Push Notifications** doit apparaître (sinon **+ Capability > Push Notifications**). Brancher l'iPhone ou l'iPad (sur l'appareil, activer **Réglages > Confidentialité et sécurité > Mode développeur**), le choisir en haut de la fenêtre, puis **Run** (▶). L'app reste installée un an.
+   L'équipe Apple se règle dans `ios/App/Local.xcconfig`, un fichier ignoré par git (plutôt que dans **Signing & Capabilities**, qui modifierait le projet) :
+
+   ```
+   DEVELOPMENT_TEAM = TON_TEAM_ID
+   ```
+
+   La capacité **Push Notifications** apparaît alors dans **Signing & Capabilities**. Brancher l'iPhone ou l'iPad (sur l'appareil, activer **Réglages > Confidentialité et sécurité > Mode développeur**), le choisir en haut de la fenêtre, puis **Run** (▶). L'app reste installée un an.
 
    Pour installer sans câble : créer l'app dans [App Store Connect](https://appstoreconnect.apple.com) (identifiant de bundle `com.thomasboulongne.tontontoto`), puis dans Xcode **Product > Archive > Distribute App > TestFlight**, et inviter les testeurs. Les versions TestFlight expirent au bout de 90 jours.
+
+#### En attendant l'abonnement : version d'essai avec un compte Apple gratuit
+
+Un compte Apple gratuit (« Personal Team » dans Xcode) peut installer l'app sur ton propre iPhone, sans notifications, pour 7 jours à chaque fois. `ios/App/Local.xcconfig` :
+
+```
+DEVELOPMENT_TEAM = TEAM_ID_DE_LA_PERSONAL_TEAM
+CODE_SIGN_ENTITLEMENTS = App/FreeTeam.entitlements
+PRODUCT_BUNDLE_IDENTIFIER = com.thomasboulongne.tontontoto.free
+```
+
+- Le Team ID de la Personal Team : ajouter ton identifiant Apple dans **Xcode > Réglages > Comptes**, puis `security find-certificate -c "Apple Development" -p | openssl x509 -noout -subject` l'affiche après `OU=`.
+- `FreeTeam.entitlements` retire les notifications, qu'Apple refuse aux comptes gratuits.
+- L'identifiant `….free` laisse le vrai (`com.thomasboulongne.tontontoto`) libre pour l'abonnement : un identifiant déjà utilisé par un compte gratuit ne peut plus être enregistré par un compte payant.
+- Puis comme plus haut : `npm ci`, `npx cap sync ios`, `npx cap open ios`, iPhone branché, **Run**. Au premier lancement, iOS refuse un « développeur non approuvé » : **Réglages > Général > VPN et gestion de l'appareil**, toucher ton compte, puis **Faire confiance**.
+- Au bout de 7 jours, l'app ne s'ouvre plus : rebrancher l'iPhone et refaire **Run**.
+
+Le jour de l'abonnement : ne garder que `DEVELOPMENT_TEAM` (avec le Team ID de l'équipe payante) dans `Local.xcconfig`, faire l'étape 2 (clé APNs), puis **Run**. Supprimer ensuite l'app d'essai de l'iPhone. Si Xcode répond que l'identifiant `com.thomasboulongne.tontontoto` n'est pas disponible (une version d'essai l'a utilisé), attendre quelques jours qu'il expire, ou mettre un autre `PRODUCT_BUNDLE_IDENTIFIER` dans `Local.xcconfig` et la même valeur dans la variable Netlify `APNS_BUNDLE_ID`.
 
 ### Netlify
 

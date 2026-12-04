@@ -1,0 +1,21 @@
+// Signing settings of the App target (docs/applications-mobiles.md).
+//
+// Local.xcconfig, next to this file and ignored by git, overrides them on one
+// Mac. With a paid Apple Developer account, it only sets the team:
+//
+//   DEVELOPMENT_TEAM = <the team ID>
+//
+// For a test build with a free Apple account (Personal Team), which can't
+// use push notifications:
+//
+//   DEVELOPMENT_TEAM = <the Personal Team ID>
+//   CODE_SIGN_ENTITLEMENTS = App/FreeTeam.entitlements
+//   PRODUCT_BUNDLE_IDENTIFIER = com.thomasboulongne.tontontoto.free
+//
+// Keep that separate bundle ID: once a free team has registered a bundle ID,
+// a paid team can't register it.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.thomasboulongne.tontontoto
+CODE_SIGN_ENTITLEMENTS = App/App.entitlements
+
+#include? "Local.xcconfig"
