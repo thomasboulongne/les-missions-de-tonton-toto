@@ -102,39 +102,6 @@ test("blocks dragged from the palette make the Python, and stay after a reload",
   await expect(page.getByTestId("python")).toContainText("mbot2.forward(50, 1)", VISIBLE);
 });
 
-test("opened for a mission, the atelier keeps that mission's program apart", async ({
-  page,
-}) => {
-  const saved = (key: string) => page.evaluate((name) => localStorage.getItem(name), key);
-  await keepProgram(page, mission.id, program);
-  await page.goto(`/atelier?mission=${mission.id}`);
-  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveAttribute("href", "/");
-  await page.getByRole("button", { name: "Python" }).click();
-  const python = page.getByTestId("python");
-  await expect(python).toContainText("for _ in range(4):", VISIBLE);
-  await expect(python).toContainText("mbot2.forward(50, 1)");
-  await expect(python).toContainText("mbot2.turn(-90)");
-
-  // Another mission starts on an empty page, and keeps what he builds there.
-  await page.goto("/atelier?mission=3");
-  await openCategory(page, "Évènements");
-  const start = await paletteBlock(page, /^lorsque\s+CyberPi\s+démarre$/);
-  const flyout = (await page.locator(".blocklyFlyout").boundingBox())!;
-  await drag(page, start, { x: flyout.x + flyout.width + 60, y: flyout.y + 120 });
-  await expect
-    .poll(() => saved("atelier-programme-mission-3"))
-    .toContain("cyberpi.cyberpi_when_launch");
-  expect(await saved(`atelier-programme-mission-${mission.id}`)).toContain(
-    "mbot2.mbot2_cw_and_ccw_with_angle",
-  );
-
-  // The atelier on its own has neither, and no mission to go back to.
-  await page.goto("/atelier");
-  await page.getByRole("button", { name: "Python" }).click();
-  await expect(page.getByTestId("python")).toContainText("même sans bloc", VISIBLE);
-  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveCount(0);
-});
-
 test("a new variable is named in the page's own dialog", async ({ page }) => {
   await page.goto("/atelier");
   await openCategory(page, "Variables");
@@ -213,6 +180,36 @@ test("a block dragged onto the trash is deleted, and « Annuler » brings it bac
 
   await page.getByRole("button", { name: "Annuler" }).click();
   await expect(block).toHaveCount(1);
+});
+
+test("opened for a mission, the atelier keeps that mission's program apart", async ({
+  page,
+}) => {
+  const saved = (key: string) => page.evaluate((name) => localStorage.getItem(name), key);
+  await keepProgram(page, mission.id, program);
+  await page.goto(`/atelier?mission=${mission.id}`);
+  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveAttribute("href", "/");
+  await page.getByRole("button", { name: "Python" }).click();
+  const python = page.getByTestId("python");
+  await expect(python).toContainText("for _ in range(4):", VISIBLE);
+  await expect(python).toContainText("mbot2.forward(50, 1)");
+  await expect(python).toContainText("mbot2.turn(-90)");
+
+  // Another mission starts on an empty page, and keeps what he builds there.
+  await page.goto("/atelier?mission=3");
+  await dropStartBlock(page);
+  await expect
+    .poll(() => saved("atelier-programme-mission-3"))
+    .toContain("cyberpi.cyberpi_when_launch");
+  expect(await saved(`atelier-programme-mission-${mission.id}`)).toContain(
+    "mbot2.mbot2_cw_and_ccw_with_angle",
+  );
+
+  // The atelier on its own has neither, and no mission to go back to.
+  await page.goto("/atelier");
+  await page.getByRole("button", { name: "Python" }).click();
+  await expect(page.getByTestId("python")).toContainText("même sans bloc", VISIBLE);
+  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveCount(0);
 });
 
 test.describe("on a touch screen", () => {
