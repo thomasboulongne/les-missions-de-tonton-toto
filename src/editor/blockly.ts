@@ -1,0 +1,500 @@
+/**
+ * Scratch's block library (scratch-blocks, the one mBlock is built on) set
+ * up like mBlock for the mBot2: French labels, mBlock's colours, and the
+ * robot's blocks from catalog.ts, all in the palette from the start.
+ *
+ * scratch-blocks bundles its own Blockly: everything Blockly comes from it,
+ * never from the "blockly" package.
+ */
+import * as ScratchBlocks from "scratch-blocks";
+import {
+  CATEGORIES,
+  STYLES,
+  isBlockSpec,
+  menuField,
+  menuType,
+  type Arg,
+  type BlockSpec,
+  type Category,
+  type ScratchBlock,
+  type Shape,
+} from "./catalog";
+import { iconUrl } from "./icons";
+import { IF_REPEAT_MESSAGE, MBLOCK_MESSAGES } from "./messages";
+
+type Workspace = ScratchBlocks.WorkspaceSvg;
+type ToolboxItem = ScratchBlocks.utils.toolbox.ToolboxItemInfo;
+type FlyoutItem = ScratchBlocks.utils.toolbox.FlyoutItemInfo;
+type BlockInfo = ScratchBlocks.utils.toolbox.BlockInfo;
+type BlockState = ScratchBlocks.serialization.blocks.State;
+/** scratch-blocks also reads a second colour and an icon on categories. */
+type CategoryInfo = ScratchBlocks.utils.toolbox.CategoryInfo & {
+  secondaryColour: string;
+  iconURI?: string;
+};
+
+/** The variable a new program starts with, as in Scratch. */
+const DEFAULT_VARIABLE = "ma variable";
+
+/** mBlock's size for the blocks, the same in the palette as on the page. */
+const BLOCK_SCALE = 0.8;
+
+/**
+ * The palette is as wide as its widest block, within these bounds: at
+ * least Scratch's width (less on a phone), at most 40% of the editor.
+ */
+const PALETTE_WIDTH = { min: 250, minShareOfEditor: 0.45, maxShareOfEditor: 0.4 };
+
+const SHAPE_EXTENSIONS: Record<Shape, string> = {
+  hat: "shape_hat",
+  stack: "shape_statement",
+  reporter: "output_number",
+  boolean: "output_boolean",
+};
+
+/** Scratch's colours for its other categories, and its editor colours. */
+const SCRATCH_COLOURS = {
+  motion: ["#4C97FF", "#4280D7", "#3373CC"],
+  looks: ["#9966FF", "#855CD6", "#774DCB"],
+  sounds: ["#CF63CF", "#C94FC9", "#BD42BD"],
+  sensing: ["#5CB1D6", "#47A8D1", "#2E8EB8"],
+  pen: ["#0fBD8C", "#0DA57A", "#0B8E69"],
+  data_lists: ["#FF661A", "#FF5500", "#E64D00"],
+  more: ["#FF6680", "#FF4D6A", "#FF3355"],
+} as const;
+
+const EDITOR_COLOURS = {
+  text: "#FFFFFF",
+  workspace: "#F9F9F9",
+  toolboxHover: "#4C97FF",
+  toolboxSelected: "#E9EEF2",
+  toolboxText: "#575E75",
+  toolbox: "#FFFFFF",
+  flyout: "#F9F9F9",
+  scrollbar: "#CECDCE",
+  scrollbarHover: "#CECDCE",
+  textField: "#FFFFFF",
+  textFieldText: "#575E75",
+  insertionMarker: "#000000",
+  colourPickerStroke: "#FFFFFF",
+  fieldShadow: "rgba(255, 255, 255, 0.3)",
+  dropDownShadow: "rgba(0, 0, 0, .3)",
+  numPadBackground: "#547AB2",
+  numPadBorder: "#435F91",
+  numPadActiveBackground: "#435F91",
+  numPadText: "white",
+  valueReportBackground: "#FFFFFF",
+  valueReportBorder: "#AAAAAA",
+  menuHover: "rgba(0, 0, 0, 0.2)",
+};
+
+function blockStyle([primary, secondary, tertiary]: readonly string[]) {
+  return {
+    colourPrimary: primary,
+    colourSecondary: secondary,
+    colourTertiary: tertiary,
+    colourQuaternary: tertiary,
+  };
+}
+
+function createTheme(): ScratchBlocks.Theme {
+  const styles: Record<string, unknown> = { ...EDITOR_COLOURS };
+  for (const [name, colours] of Object.entries(SCRATCH_COLOURS)) {
+    styles[name] = blockStyle(colours);
+  }
+  for (const [name, { primary, secondary, tertiary }] of Object.entries(STYLES)) {
+    styles[name] = blockStyle([primary, secondary, tertiary]);
+  }
+  // Named like Scratch's own theme: scratch-blocks' styles for the palette's
+  // titles and buttons only apply to a theme called "default".
+  return new ScratchBlocks.Theme(
+    "default",
+    styles as Record<string, ScratchBlocks.Theme.BlockStyle>,
+  );
+}
+
+/** Labels use [NAME] for arguments; Blockly wants %1, and %% for a %. */
+function interpolate(label: string, toArg: (name: string) => object): [string, object[]] {
+  const args: object[] = [];
+  const message = label
+    .replace(/%/g, "%%")
+    .replace(/\[(\w+)\]/g, (_, name: string) => {
+      args.push(toArg(name));
+      return `%${args.length}`;
+    });
+  return [message, args];
+}
+
+function argJson(name: string, arg: Arg): object {
+  switch (arg.kind) {
+    case "dropdown":
+      return { type: "field_dropdown", name, options: arg.options.map(([l, v]) => [l, v]) };
+    case "colour":
+      return { type: "input_value", name, check: "Colour" };
+    default:
+      return { type: "input_value", name };
+  }
+}
+
+function defineBlock(block: BlockSpec, style: string) {
+  const [message, args] = interpolate(block.label, (name) => argJson(name, block.args[name]));
+  const json = {
+    type: block.type,
+    // The extension's picture and a line, as on mBlock's extension blocks.
+    message0: "%1 %2",
+    args0: [
+      { type: "field_image", src: iconUrl(block.icon), width: 28, height: 26, alt: "" },
+      { type: "field_vertical_separator" },
+    ],
+    message1: message,
+    args1: args,
+    inputsInline: true,
+    style,
+    extensions: ["scratch_extension", SHAPE_EXTENSIONS[block.shape]],
+  };
+  ScratchBlocks.Blocks[block.type] = {
+    init(this: ScratchBlocks.Block) {
+      this.jsonInit(json);
+    },
+  };
+
+  // The small round menus in slots that also take a reporter.
+  for (const [name, arg] of Object.entries(block.args)) {
+    if (arg.kind !== "menu") continue;
+    const menuJson = {
+      message0: "%1",
+      args0: [
+        {
+          type: "field_dropdown",
+          name: menuField(block.type, name),
+          options: arg.options.map(([l, v]) => [l, v]),
+        },
+      ],
+      output: null,
+      outputShape: ScratchBlocks.OUTPUT_SHAPE_ROUND,
+      style,
+    };
+    ScratchBlocks.Blocks[menuType(block.type, name)] = {
+      init(this: ScratchBlocks.Block) {
+        this.jsonInit(menuJson);
+      },
+    };
+  }
+}
+
+function defineIfRepeat() {
+  ScratchBlocks.Blocks.control_if_repeat_new = {
+    init(this: ScratchBlocks.Block) {
+      const workspace = this.workspace.options.parentWorkspace ?? this.workspace;
+      this.jsonInit({
+        message0: IF_REPEAT_MESSAGE,
+        message1: "%1",
+        message2: "%1",
+        lastDummyAlign2: "RIGHT",
+        args0: [{ type: "input_value", name: "CONDITION", check: "Boolean" }],
+        args1: [{ type: "input_statement", name: "SUBSTACK" }],
+        args2: [
+          {
+            type: "field_image",
+            src: workspace.options.pathToMedia + "repeat.svg",
+            width: 24,
+            height: 24,
+            alt: "*",
+            flip_rtl: true,
+          },
+        ],
+        extensions: ["colours_control", "shape_statement"],
+      });
+    },
+  };
+}
+
+/**
+ * scratch-blocks' palette is always 250 px wide, at Scratch's block size:
+ * mBlock's long blocks (« capteur quad RGB 1 sonde (1) R2 détecte ligne ? »)
+ * end up cut off. Here it grows to show them whole, up to 40% of the
+ * editor's width, at the same size as on the page.
+ */
+function sizePalette() {
+  interface Palette {
+    width_: number;
+    targetWorkspace: Workspace | null;
+  }
+  const palette = ScratchBlocks.CheckableContinuousFlyout.prototype as unknown as {
+    getFlyoutScale: () => number;
+    getWidth: (this: Palette) => number;
+  };
+  palette.getFlyoutScale = () => BLOCK_SCALE;
+  palette.getWidth = function () {
+    const editorWidth = this.targetWorkspace?.getInjectionDiv().clientWidth || 1000;
+    const min = Math.min(PALETTE_WIDTH.min, editorWidth * PALETTE_WIDTH.minShareOfEditor);
+    const max = Math.max(min, editorWidth * PALETTE_WIDTH.maxShareOfEditor);
+    return Math.round(Math.min(Math.max(this.width_, min), max));
+  };
+}
+
+let defined = false;
+
+/** French, mBlock's words, and the robot's blocks. Once per page. */
+function defineBlocks() {
+  if (defined) return;
+  defined = true;
+  ScratchBlocks.ScratchMsgs.setLocale("fr");
+  Object.assign(ScratchBlocks.Msg, MBLOCK_MESSAGES);
+  // No stage to show a reporter's value on: no checkbox next to them.
+  ScratchBlocks.Extensions.unregister("monitor_block");
+  ScratchBlocks.Extensions.register("monitor_block", () => {});
+  sizePalette();
+  for (const category of CATEGORIES) {
+    for (const block of category.blocks) {
+      if (isBlockSpec(block)) defineBlock(block, category.style);
+    }
+  }
+  defineIfRepeat();
+}
+
+/** The default value in a round slot, as the small block that holds it. */
+function shadow(type: string, name: string, arg: Arg): BlockState | null {
+  switch (arg.kind) {
+    case "number":
+      return { type: "math_number", fields: { NUM: arg.value } };
+    case "text":
+      return { type: "text", fields: { TEXT: arg.value } };
+    case "note":
+      return { type: "note", fields: { NOTE: arg.value } };
+    case "colour":
+      return { type: "colour_picker", fields: { COLOUR: arg.value } };
+    case "menu":
+      return { type: menuType(type, name), fields: { [menuField(type, name)]: arg.value } };
+    case "dropdown":
+      return null;
+  }
+}
+
+function paletteBlock(block: BlockSpec | ScratchBlock): BlockInfo {
+  const args = isBlockSpec(block) ? block.args : (block.inputs ?? {});
+  const inputs: Record<string, { shadow: BlockState }> = {};
+  const fields: Record<string, string> = {};
+  for (const [name, arg] of Object.entries(args)) {
+    const value = shadow(block.type, name, arg);
+    if (value) inputs[name] = { shadow: value };
+    else if (arg.kind === "dropdown") fields[name] = arg.value;
+  }
+  if (block.type === "event_broadcast") {
+    inputs.BROADCAST_INPUT = { shadow: { type: "event_broadcast_menu" } };
+  }
+  return { kind: "block", type: block.type, inputs, fields };
+}
+
+function toolboxCategory(category: Category): ToolboxItem {
+  const { primary, secondary } = STYLES[category.style];
+  const common = {
+    kind: "category",
+    name: category.name,
+    id: category.id,
+    colour: primary,
+    secondaryColour: secondary,
+    categorystyle: undefined,
+    cssconfig: undefined,
+    hidden: undefined,
+    ...(category.icon ? { iconURI: iconUrl(category.icon, primary) } : {}),
+  };
+  const info: CategoryInfo = category.custom
+    ? { ...common, custom: category.custom }
+    : { ...common, contents: category.blocks.map(paletteBlock) };
+  return info;
+}
+
+/** The palette: every category, one under the other as in mBlock. */
+function createToolbox(): ScratchBlocks.utils.toolbox.ToolboxInfo {
+  return { kind: "categoryToolbox", contents: CATEGORIES.map(toolboxCategory) };
+}
+
+/** Draws the palette again: scratch-blocks only does it when asked. */
+function redrawToolbox(workspace: Workspace) {
+  // No toolbox any more once the page has closed the editor.
+  const toolbox = workspace.getToolbox() as { forceRerender?: () => void } | null;
+  toolbox?.forceRerender?.();
+}
+
+/**
+ * The Variables category, made when the palette is drawn: « Créer une
+ * variable », one round block per variable, then the four blocks for the
+ * first one. No lists: CyberPi missions don't use them.
+ */
+/**
+ * The round variable block's field (scratch-blocks' "field_variable_getter")
+ * is saved, and read back, as XML text: `<field name="VARIABLE" id="…">`.
+ */
+function variableGetterState(variable: ScratchBlocks.IVariableModel<ScratchBlocks.IVariableState>) {
+  const field = ScratchBlocks.utils.xml.createElement("field");
+  field.setAttribute("name", "VARIABLE");
+  field.setAttribute("id", variable.getId());
+  field.setAttribute("variabletype", variable.getType());
+  field.textContent = variable.getName();
+  return ScratchBlocks.utils.xml.domToText(field);
+}
+
+function variablesFlyout(workspace: Workspace): FlyoutItem[] {
+  const category = CATEGORIES.find((c) => c.custom === "VARIABLE");
+  const variables = workspace
+    .getVariableMap()
+    .getVariablesOfType("")
+    .sort(ScratchBlocks.Variables.compareByName);
+  const items: FlyoutItem[] = [
+    { kind: "button", text: ScratchBlocks.Msg.NEW_VARIABLE, callbackkey: "CREATE_VARIABLE" },
+  ];
+  for (const variable of variables) {
+    items.push({
+      kind: "block",
+      type: "data_variable",
+      fields: { VARIABLE: variableGetterState(variable) },
+    });
+  }
+  if (variables.length && category) {
+    (items[items.length - 1] as BlockInfo).gap = 24;
+    for (const block of category.blocks) {
+      const info = paletteBlock(block);
+      info.fields = { ...info.fields, VARIABLE: { id: variables[0].getId() } };
+      items.push(info);
+    }
+  }
+  return items;
+}
+
+/**
+ * The editor's questions, in the page's own dialogs: Blockly would use the
+ * browser's prompt() and alert(), which look out of place on a tablet.
+ */
+export interface Dialogs {
+  /** Asks for a name: a new variable or message, or a variable's new name. */
+  prompt: (message: string, defaultValue: string, callback: (text: string | null) => void) => void;
+  /** Asks before something big, like deleting several blocks at once. */
+  confirm: (message: string, callback: (ok: boolean) => void) => void;
+  /** Tells why something didn't happen: a name already taken. */
+  alert: (message: string, callback?: () => void) => void;
+}
+
+export interface EditorOptions {
+  /** Where scratch-blocks' pictures are served, ending in "/". */
+  media: string;
+  dialogs: Dialogs;
+  /** The program to open, as saveProgram() gave it. A new one otherwise. */
+  program?: object | null;
+}
+
+/** Draws the editor in `container`, with the program to open on its page. */
+export function createWorkspace(container: Element, options: EditorOptions): Workspace {
+  defineBlocks();
+  const { dialogs } = options;
+  ScratchBlocks.dialog.setAlert(dialogs.alert);
+  ScratchBlocks.dialog.setConfirm(dialogs.confirm);
+  ScratchBlocks.dialog.setPrompt(dialogs.prompt);
+  // An empty name is how scratch-blocks hears "cancel".
+  ScratchBlocks.ScratchVariables.setPromptHandler((message, defaultValue, callback) =>
+    dialogs.prompt(message, defaultValue, (text) => callback(text ?? "", [], {})),
+  );
+
+  const toolbox = createToolbox();
+  const workspace = ScratchBlocks.inject(container, {
+    // Only the first category for now: the palette is drawn in full below,
+    // once the Variables category can be built.
+    toolbox: { ...toolbox, contents: toolbox.contents.slice(0, 1) },
+    theme: createTheme(),
+    media: options.media,
+    scratchTheme: ScratchBlocks.ScratchBlocksTheme.CLASSIC,
+    zoom: { controls: true, wheel: true, pinch: true, startScale: BLOCK_SCALE },
+    move: { scrollbars: true, drag: true, wheel: true },
+    grid: { spacing: 24, length: 1, colour: "#D4D4D8" },
+    comments: false,
+    collapse: false,
+    sounds: false,
+    trashcan: false,
+    modalInputs: false,
+  });
+
+  workspace.registerToolboxCategoryCallback("VARIABLE", variablesFlyout);
+  workspace.registerButtonCallback("CREATE_VARIABLE", (button) => {
+    ScratchBlocks.ScratchVariables.createVariable(button.getTargetWorkspace(), undefined, "");
+  });
+
+  // The program and its variables, before the palette shows them. Without
+  // events: opening it is nothing to undo.
+  ScratchBlocks.Events.disable();
+  try {
+    if (options.program) {
+      try {
+        ScratchBlocks.serialization.workspaces.load(options.program, workspace);
+      } catch (error) {
+        console.warn("Saved program not loaded:", error);
+        workspace.clear();
+      }
+    }
+    startProgram(workspace);
+  } finally {
+    ScratchBlocks.Events.enable();
+  }
+  workspace.updateToolbox(toolbox);
+  redrawToolbox(workspace);
+
+  // After a new, renamed or deleted variable, so its blocks show up in the
+  // palette. Once for a batch of them, as when « annuler » brings several
+  // back.
+  let redraw = 0;
+  workspace.addChangeListener((event) => {
+    if (
+      event.type === ScratchBlocks.Events.VAR_CREATE ||
+      event.type === ScratchBlocks.Events.VAR_RENAME ||
+      event.type === ScratchBlocks.Events.VAR_DELETE
+    ) {
+      cancelAnimationFrame(redraw);
+      redraw = requestAnimationFrame(() => redrawToolbox(workspace));
+    }
+  });
+
+  return workspace;
+}
+
+/** A new program: the default variable, and an empty page. */
+function startProgram(workspace: Workspace) {
+  const variables = workspace.getVariableMap();
+  if (!variables.getVariable(DEFAULT_VARIABLE, "")) {
+    variables.createVariable(DEFAULT_VARIABLE, "");
+  }
+}
+
+/**
+ * Empties the page and removes the variables but the default one, in one
+ * step that « annuler » brings back.
+ */
+export function clearProgram(workspace: Workspace) {
+  ScratchBlocks.Events.setGroup(true);
+  try {
+    for (const block of workspace.getTopBlocks(false)) block.dispose(false);
+    const variables = workspace.getVariableMap();
+    for (const variable of variables.getAllVariables()) {
+      if (variable.getName() !== DEFAULT_VARIABLE || variable.getType() !== "") {
+        variables.deleteVariable(variable);
+      }
+    }
+    startProgram(workspace);
+  } finally {
+    ScratchBlocks.Events.setGroup(false);
+  }
+}
+
+export function saveProgram(workspace: Workspace): object {
+  return ScratchBlocks.serialization.workspaces.save(workspace);
+}
+
+/** Redraws the editor at its container's size, after the page changed it. */
+export function resizeWorkspace(workspace: Workspace) {
+  ScratchBlocks.svgResize(workspace);
+}
+
+/** Whether a change goes in the program, rather than the view (scroll, a click). */
+export function changesProgram(event: ScratchBlocks.Events.Abstract): boolean {
+  return !event.isUiEvent;
+}
+
+export type { Workspace };

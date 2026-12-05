@@ -177,7 +177,7 @@ function wordsPattern(text: string): string {
  * A block template as a regular expression: a value slot accepts anything
  * (or nothing, as in « si … alors »), a menu accepts any of its choices.
  */
-function templateRegExp(template: string): RegExp {
+export function templateRegExp(template: string): RegExp {
   let pattern = "";
   const parts = normalizeLabel(template).split(/(\[[^\]]*\]|\{[^}]*\})/);
   for (const part of parts) {

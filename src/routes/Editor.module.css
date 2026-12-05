@@ -1,0 +1,199 @@
+/* The atelier fills the screen like an app: a console bar on top, the
+   blocks below (mBlock's light workspace), and the Python beside them. */
+.page {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  /* Never wider than the screen, even with long lines of Python. */
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr);
+  padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left);
+  background: var(--mc-night);
+}
+
+/* No page bounce or pull-to-refresh while dragging blocks around. */
+:global(html):has(.page),
+:global(body):has(.page) {
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 56px;
+  padding: 0.375rem 0.75rem 0.375rem 1rem;
+  color: var(--mc-text);
+  background: var(--mc-night);
+  border-bottom: 1px solid rgb(0 229 255 / 0.4);
+}
+
+.brand {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.375rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.pythonToggle {
+  margin-left: 0.5rem;
+}
+
+/* A phone: the bar keeps its buttons. */
+@media (max-width: 480px) {
+  .badge {
+    display: none;
+  }
+
+  .pythonToggle {
+    margin-left: 0.25rem;
+  }
+}
+
+.main {
+  display: flex;
+  min-height: 0;
+  background: #f9f9f9;
+}
+
+.workspace {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+}
+
+.blockly {
+  position: absolute;
+  inset: 0;
+}
+
+/* mBlock's category names are longer than Scratch's: whole words, on two
+   lines at most (« Détection de / mouvement »). */
+.blockly :global(.blocklyToolboxCategoryLabel) {
+  width: 74px;
+  padding: 0 2px;
+  overflow-wrap: normal;
+}
+
+/* The Python: a console beside the blocks. */
+.python {
+  display: flex;
+  flex-direction: column;
+  width: min(440px, 42vw);
+  min-width: 0;
+  min-height: 0;
+  color: var(--mc-text);
+  background: var(--mc-night);
+  border-left: 1px solid rgb(0 229 255 / 0.4);
+}
+
+/* A phone or a tablet held upright: the Python goes under the blocks. */
+@media (max-width: 1024px) and (orientation: portrait) {
+  .main {
+    flex-direction: column;
+  }
+
+  .python {
+    width: auto;
+    height: 42%;
+    border-top: 1px solid rgb(0 229 255 / 0.4);
+    border-left: 0;
+  }
+}
+
+.pythonHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.75rem 0.625rem 1rem;
+  border-bottom: 1px solid var(--mc-line);
+}
+
+.pythonHeading {
+  flex: 1;
+  min-width: 0;
+}
+
+.pythonTitle {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+.pythonHint {
+  color: var(--mc-muted);
+}
+
+.code {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0.75rem 1rem 0.75rem 0;
+  overflow: auto;
+  font-family: ui-monospace, "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  counter-reset: line;
+  tab-size: 4;
+}
+
+/* Line numbers, as in mBlock's Python view. */
+.line {
+  white-space: pre;
+}
+
+.line::before {
+  counter-increment: line;
+  content: counter(line);
+  display: inline-block;
+  width: 2.5rem;
+  margin-right: 0.875rem;
+  padding-right: 0.5rem;
+  color: #5d6386;
+  text-align: right;
+  user-select: none;
+  border-right: 1px solid var(--mc-line);
+}
+
+.plain {
+  color: var(--mc-text);
+}
+
+.comment {
+  color: var(--mc-muted);
+  font-style: italic;
+}
+
+.string {
+  color: var(--mc-green);
+}
+
+.keyword {
+  color: var(--mc-purple);
+}
+
+.number {
+  color: var(--mc-yellow);
+}
+
+.decorator {
+  color: var(--mc-cyan);
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
