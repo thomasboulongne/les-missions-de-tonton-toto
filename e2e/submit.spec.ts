@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mission, mockApi } from "./fixtures";
+import { keepProgram, mission, mockApi, program } from "./fixtures";
 
 test("a robot video uploads in chunks and is sent with the mission", async ({
   page,
@@ -129,4 +129,50 @@ test("on a small phone, the send button stays in sight while he fills the form",
   await expect(send).toBeInViewport({ ratio: 1 });
   await send.click();
   await expect(dialog).toContainText("Ta mission est partie chez Tonton Toto");
+});
+
+test("his program from the atelier goes with the mission, instead of a screenshot", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission });
+  await keepProgram(page, mission.id, program);
+  let submitted: Record<string, unknown> | null = null;
+  await page.route("**/.netlify/functions/submissions", (route) => {
+    if (route.request().method() === "POST") {
+      submitted = route.request().postDataJSON();
+      return route.fulfill({ status: 201, json: { id: 1 } });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /J'ai terminé ma mission/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByTestId("attached-program")).toContainText(
+    "Ton programme de l'atelier (4 blocs) part avec ta mission.",
+  );
+  await expect(dialog.getByText("💻 Capture d'écran du programme")).toHaveCount(0);
+
+  await dialog
+    .getByPlaceholder("Raconte comment s'est passée ta mission...")
+    .fill("Le robot fait un carré !");
+  await dialog.getByRole("button", { name: /Envoyer/ }).click();
+  await expect(dialog).toContainText("Ta mission est partie chez Tonton Toto");
+  expect(submitted).toMatchObject({ mission_id: mission.id, program });
+  expect(submitted).not.toHaveProperty("media_url_2");
+});
+
+test("without blocks for this mission, the screenshot is asked for", async ({ page }) => {
+  await mockApi(page, { current: mission });
+  // The atelier opened for this mission, left empty; a program for another
+  // mission; one made in the atelier on its own.
+  await keepProgram(page, mission.id, { variables: [{ name: "ma variable", id: "var" }] });
+  await keepProgram(page, mission.id + 1, program);
+  await keepProgram(page, null, program);
+
+  await page.goto("/");
+  await page.getByRole("button", { name: /J'ai terminé ma mission/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("💻 Capture d'écran du programme")).toBeVisible();
+  await expect(dialog.getByTestId("attached-program")).toHaveCount(0);
 });

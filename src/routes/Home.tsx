@@ -16,6 +16,8 @@ import {
   getProgress,
   getUnreadReviews,
 } from "../lib/api";
+import { atelierPath } from "../lib/atelier";
+import { blockCount, blocksText, readProgram } from "../editor/saved";
 import {
   clearAppBadge,
   getLastSeenReviewTime,
@@ -305,6 +307,8 @@ export function Home() {
 
               <MissionCard mission={mission} animated checklist />
 
+              <AtelierLink missionId={mission.id} />
+
               <HintsSection
                 missionId={mission.id}
                 hint1={mission.hint1}
@@ -359,5 +363,37 @@ export function Home() {
       </Container>
       <ChangeAppUser />
     </div>
+  );
+}
+
+/**
+ * The way into the atelier, under the mission: his program for it opens
+ * where he left it.
+ */
+function AtelierLink({ missionId }: { missionId: number }) {
+  const blocks = blockCount(readProgram(missionId));
+  return (
+    <Link
+      to={atelierPath(missionId)}
+      className={styles.atelierLink}
+      data-testid="atelier-link"
+    >
+      <span className={styles.atelierIcon} aria-hidden="true">
+        🧩
+      </span>
+      <span className={styles.atelierText}>
+        <span className={styles.atelierTitle}>
+          {blocks > 0 ? "Continuer mon programme" : "Programmer ma mission"}
+        </span>
+        <span className={styles.atelierHint}>
+          {blocks > 0
+            ? `${blocksText(blocks)} dans l'atelier`
+            : "Les blocs du robot t'attendent dans l'atelier"}
+        </span>
+      </span>
+      <span className={styles.atelierArrow} aria-hidden="true">
+        →
+      </span>
+    </Link>
   );
 }

@@ -120,3 +120,34 @@ export function optionalCount(
   }
   return value;
 }
+
+/** A program's size limit, as JSON text: hundreds of blocks fit in it. */
+export const MAX_PROGRAM_LENGTH = 256_000;
+
+/**
+ * A program from the atelier, as Blockly saves it: an object whose
+ * `blocks.blocks` and `variables` are lists. Null when left out. Its blocks
+ * are not checked one by one: the admin page draws them read-only.
+ */
+export function optionalProgram(
+  value: unknown,
+  field: string,
+): Record<string, unknown> | null {
+  if (value === undefined || value === null) return null;
+  const isObject = (item: unknown): item is Record<string, unknown> =>
+    typeof item === "object" && item !== null && !Array.isArray(item);
+  const invalid = () => new BadRequestError(`${field} must be a program from the atelier`);
+  if (!isObject(value)) throw invalid();
+  const { blocks, variables } = value;
+  if (blocks !== undefined) {
+    if (!isObject(blocks)) throw invalid();
+    if (blocks.blocks !== undefined && !Array.isArray(blocks.blocks)) throw invalid();
+  }
+  if (variables !== undefined && !Array.isArray(variables)) throw invalid();
+  if (JSON.stringify(value).length > MAX_PROGRAM_LENGTH) {
+    throw new BadRequestError(
+      `${field} is too big (max ${MAX_PROGRAM_LENGTH} characters)`,
+    );
+  }
+  return value;
+}

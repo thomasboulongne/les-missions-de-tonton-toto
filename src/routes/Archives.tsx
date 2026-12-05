@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { MissionCard } from '../components/MissionCard';
 import { DifficultyBadge } from '../components/DifficultyBadge';
 import { OptimizedImage } from '../components/OptimizedImage';
+import { ProgramView } from '../components/ProgramView';
 import { getAllMissions } from '../lib/api';
 import { stickerFor } from '../lib/stickers';
 import { isVideoUrl } from '../lib/upload';
@@ -229,13 +230,23 @@ export function Archives() {
                             </Text>
                           )}
 
-                          {(submission.media_url || submission.media_url_2) && (
+                          {(submission.media_url ||
+                            submission.media_url_2 ||
+                            submission.program) && (
                             <Box className={styles.mediaPreview}>
                               {submission.media_url && (
                                 <SubmissionMedia
                                   url={submission.media_url}
                                   label="🤖 Vidéo du robot"
                                 />
+                              )}
+                              {submission.program && (
+                                <Box className={styles.mediaItem}>
+                                  <ProgramView
+                                    program={submission.program}
+                                    label="🧩 Mon programme"
+                                  />
+                                </Box>
                               )}
                               {submission.media_url_2 && (
                                 <SubmissionMedia

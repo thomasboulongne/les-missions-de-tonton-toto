@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dialog, Button, Flex, Text, TextArea, Box } from '@radix-ui/themes';
+import { blockCount, blocksText, readProgram } from '../../editor/saved';
 import { createSubmission, getRevealedHints } from '../../lib/api';
 import { MediaUpload } from '../MediaUpload';
 import { Mascot } from '../Mascot';
@@ -39,6 +40,15 @@ export function SubmissionDialog({
   const trackUpload = (uploading: boolean) =>
     setUploadsInProgress((count) => Math.max(0, count + (uploading ? 1 : -1)));
 
+  // The mission's program in the atelier on this device, read as the form
+  // opens: it goes with the mission instead of a screenshot.
+  const program = useMemo(
+    () => (open ? readProgram(missionId) : null),
+    [open, missionId],
+  );
+  const programBlocks = blockCount(program);
+  const attached = programBlocks > 0 ? program : null;
+
   useEffect(() => () => window.clearTimeout(closeTimer.current), []);
 
   const resetForm = () => {
@@ -75,8 +85,9 @@ export function SubmissionDialog({
         what_happened: whatHappened,
         what_was_hard: whatWasHard || undefined,
         media_url: mediaUrl || undefined,
-        media_url_2: mediaUrl2 || undefined,
+        media_url_2: attached ? undefined : mediaUrl2 || undefined,
         hints_used: Number(hints.hint1) + Number(hints.hint2),
+        program: attached ?? undefined,
       });
     } catch {
       setError('Oups ! Une erreur est survenue. Réessaie !');
@@ -205,14 +216,26 @@ export function SubmissionDialog({
                 onUploadingChange={trackUpload}
               />
 
-              <MediaUpload
-                label="💻 Capture d'écran du programme"
-                value={mediaUrl2}
-                onChange={setMediaUrl2}
-                placeholder="Montre ton programme mBlock"
-                acceptVideo={false}
-                onUploadingChange={trackUpload}
-              />
+              {attached ? (
+                <Box className={styles.program} data-testid="attached-program">
+                  <Text as="p" size="2" weight="bold" className={styles.label}>
+                    🧩 Ton programme
+                  </Text>
+                  <Text as="p" size="2">
+                    Ton programme de l'atelier ({blocksText(programBlocks)})
+                    part avec ta mission. Tonton Toto verra tes blocs !
+                  </Text>
+                </Box>
+              ) : (
+                <MediaUpload
+                  label="💻 Capture d'écran du programme"
+                  value={mediaUrl2}
+                  onChange={setMediaUrl2}
+                  placeholder="Montre ton programme mBlock"
+                  acceptVideo={false}
+                  onUploadingChange={trackUpload}
+                />
+              )}
 
               {error && (
                 <Text color="red" size="2">

@@ -14,6 +14,7 @@ import {
   oneOf,
   optionalCount,
   optionalMediaUrl,
+  optionalProgram,
   optionalString,
   requireId,
   requireString,
@@ -102,10 +103,12 @@ export default async (req: Request, context?: Context) =>
       const mediaUrl2 = optionalMediaUrl(body.media_url_2, "media_url_2");
       // How many of the mission's two hints he opened before sending.
       const hintsUsed = optionalCount(body.hints_used, "hints_used", 2);
+      // The mission's program from the atelier, for Thomas to review.
+      const program = optionalProgram(body.program, "program");
 
       const result = await sql`
-        INSERT INTO submissions (mission_id, what_happened, what_was_hard, media_url, media_url_2, status, hints_used)
-        VALUES (${missionId}, ${whatHappened}, ${whatWasHard}, ${mediaUrl}, ${mediaUrl2}, 'pending', ${hintsUsed})
+        INSERT INTO submissions (mission_id, what_happened, what_was_hard, media_url, media_url_2, status, hints_used, program)
+        VALUES (${missionId}, ${whatHappened}, ${whatWasHard}, ${mediaUrl}, ${mediaUrl2}, 'pending', ${hintsUsed}, ${program === null ? null : JSON.stringify(program)}::jsonb)
         RETURNING *, (SELECT title FROM missions WHERE id = submissions.mission_id) AS mission_title
       `;
       const submission = result[0];

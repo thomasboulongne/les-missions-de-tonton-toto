@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { mission, review, mockApi } from "./fixtures";
+import { keepProgram, mission, mockApi, program, review } from "./fixtures";
 
 // Home content starts at opacity 0 and is revealed by the GSAP animation.
 // These tests make sure nothing is ever left invisible.
@@ -193,6 +193,33 @@ test("pending review shows the waiting screen", async ({ page }) => {
   ).toBeVisible();
 });
 
+test("the mission opens the atelier for it, and the atelier leads back", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission });
+  await page.goto("/");
+  const atelier = page.getByTestId("atelier-link");
+  await expect(atelier).toContainText("Programmer ma mission", VISIBLE);
+  await expect(atelier).toHaveAttribute("href", `/atelier?mission=${mission.id}`);
+
+  await atelier.click();
+  await expect(page).toHaveURL(new RegExp(`/atelier\\?mission=${mission.id}$`));
+  await expect(page.getByRole("treeitem", { name: "Moteurs" })).toBeVisible(VISIBLE);
+  await page.getByRole("link", { name: "Retour à la mission" }).click();
+  await expect(page.getByRole("heading", { name: mission.title })).toBeVisible(VISIBLE);
+});
+
+test("with blocks in the atelier, the mission says where he left them", async ({
+  page,
+}) => {
+  await mockApi(page, { current: mission });
+  await keepProgram(page, mission.id, program);
+  await page.goto("/");
+  const atelier = page.getByTestId("atelier-link");
+  await expect(atelier).toContainText("Continuer mon programme", VISIBLE);
+  await expect(atelier).toContainText("4 blocs dans l'atelier");
+});
+
 // A mission long enough to scroll on any screen.
 const longMission = {
   ...mission,
@@ -372,4 +399,22 @@ test("archives show the stickers and keep the next missions a surprise", async (
   await expect(page.getByText("🎉 Validée")).toBeVisible();
   await expect(page.locator('video[src="/images/uploads/robot.mp4"]')).toBeVisible();
   await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toBeVisible();
+});
+
+test("the carnet shows the blocks of the program he sent", async ({ page }) => {
+  const approved = review({ mission_id: 1, status: "approved", program });
+  await mockApi(page, {
+    all: [
+      { ...mission, id: 1, title: "Finie", is_current: false, submissions: [approved] },
+      { ...mission, id: 2, title: "En cours", is_current: true, submissions: [] },
+    ],
+  });
+  await page.goto("/missions");
+  await page.getByText("Voir plus").last().click();
+
+  const sent = page.getByTestId("program");
+  await expect(sent).toContainText("🧩 Mon programme · 4 blocs");
+  await sent.scrollIntoViewIfNeeded();
+  await expect(sent.locator(".blocklyBlockCanvas .blocklyPath").first()).toBeVisible(VISIBLE);
+  await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toHaveCount(0);
 });

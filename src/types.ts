@@ -1,4 +1,9 @@
+import type { SerializedWorkspace } from './editor/python';
+
 export type Difficulty = 'easy' | 'tricky' | 'expert';
+
+/** A program from the atelier, as Blockly saves it (JSON). */
+export type Program = SerializedWorkspace;
 
 export type SubmissionStatus = 'pending' | 'approved' | 'needs_work';
 
@@ -35,6 +40,8 @@ export interface Submission {
   reviewed_at: string | null;
   /** How many of the mission's hints he had opened (null: not known). */
   hints_used: number | null;
+  /** The mission's program from the atelier (null: programmed elsewhere). */
+  program: Program | null;
 }
 
 export interface SubmissionWithMission extends Submission {
@@ -90,6 +97,8 @@ export interface CreateSubmissionInput {
   media_url?: string;
   media_url_2?: string;
   hints_used?: number;
+  /** The mission's program from the atelier, attached automatically. */
+  program?: Program;
 }
 
 export interface ReviewSubmissionInput {

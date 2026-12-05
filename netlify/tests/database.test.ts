@@ -559,6 +559,59 @@ describe.skipIf(!TEST_DATABASE_URL)("with a database", () => {
       expect(listed?.hints_used).toBe(2);
     });
 
+    it("keeps the program from the atelier with the submission", async () => {
+      const missionId = await addMission("Mission 1", "2026-01-01");
+      const program = {
+        blocks: {
+          languageVersion: 0,
+          blocks: [
+            {
+              type: "cyberpi.cyberpi_when_launch",
+              id: "start",
+              x: 40,
+              y: 40,
+              next: {
+                block: {
+                  type: "mbot2.mbot2_move_direction_with_time",
+                  id: "move",
+                  fields: { DIRECTION: "forward" },
+                  inputs: {
+                    POWER: { shadow: { type: "math_number", id: "p", fields: { NUM: 50 } } },
+                    TIME: { shadow: { type: "math_number", id: "t", fields: { NUM: 1 } } },
+                  },
+                },
+              },
+            },
+          ],
+        },
+        variables: [{ name: "ma variable", id: "v" }],
+      };
+      const send = (extra: Record<string, unknown>) =>
+        call(submissions, "submissions", "POST", "kid", {
+          mission_id: missionId,
+          what_happened: "Il avance",
+          ...extra,
+        });
+
+      const sent = await send({ program });
+      expect(sent.status).toBe(201);
+      expect(sent.body.program).toEqual(program);
+      expect((await send({})).body.program).toBeNull();
+      expect((await send({ program: "un programme" })).status).toBe(400);
+
+      // Thomas gets it with the submissions, and his nephew in his carnet.
+      const forThomas = await call(submissions, "submissions", "GET", "admin");
+      const listed = (forThomas.body as unknown as Body[]).find(
+        (submission) => submission.id === sent.body.id,
+      );
+      expect(listed?.program).toEqual(program);
+      const carnet = await call(missions, "missions", "GET", "kid");
+      const mission = (carnet.body as unknown as Body[]).find((m) => m.id === missionId);
+      expect(
+        (mission?.submissions as Body[]).find((s) => s.id === sent.body.id)?.program,
+      ).toEqual(program);
+    });
+
     it("refuses a submission for a mission that does not exist", async () => {
       const { status } = await call(submissions, "submissions", "POST", "kid", {
         mission_id: 999,

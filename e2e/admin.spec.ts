@@ -1,5 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import { adminSession, mission, mockApi, review } from "./fixtures";
+import { adminSession, mission, mockApi, program, review } from "./fixtures";
 
 const VISIBLE = { timeout: 10_000 };
 
@@ -291,6 +291,95 @@ test("a review shows the video big, beside what he wrote on a computer", async (
   await expect(page.getByRole("button", { name: "🎉 Valider" })).toBeVisible();
   await expect(page.getByRole("button", { name: "💪 À retravailler" })).toBeVisible();
   await expect(page.getByLabel("Message pour ton neveu :")).toBeVisible();
+});
+
+test("a review shows the blocks of his program, whole, then big or in Python", async ({
+  page,
+}) => {
+  const sent = review({
+    status: "pending",
+    reviewed: false,
+    reviewed_at: null,
+    review_notes: null,
+    program,
+  });
+  await mockApi(page, { session: adminSession, submissions: [sent] });
+  await page.goto("/admin");
+
+  const preview = page.getByTestId("program");
+  await expect(preview).toContainText("🧩 Programme de l'atelier · 4 blocs", VISIBLE);
+  // The blocks are drawn once they come near the screen.
+  await preview.scrollIntoViewIfNeeded();
+  const blocks = preview.locator(".blocklyBlockCanvas");
+  await expect(blocks.locator(".blocklyPath").first()).toBeVisible(VISIBLE);
+  await preview.scrollIntoViewIfNeeded();
+  // The whole program fits in the picture, which has no buttons of its own.
+  const frame = (await preview.locator("svg.blocklySvg").boundingBox())!;
+  const drawn = (await blocks.boundingBox())!;
+  expect(drawn.x).toBeGreaterThanOrEqual(frame.x);
+  expect(drawn.y).toBeGreaterThanOrEqual(frame.y);
+  expect(drawn.x + drawn.width).toBeLessThanOrEqual(frame.x + frame.width);
+  expect(drawn.y + drawn.height).toBeLessThanOrEqual(frame.y + frame.height);
+  await expect(preview.locator(".blocklyZoom")).toHaveCount(0);
+  await expect(page.getByRole("img", { name: "💻 Capture du programme" })).toHaveCount(0);
+
+  // A tap on the picture opens it big, to move around and zoom into.
+  await page.mouse.click(frame.x + frame.width / 2, frame.y + frame.height / 2);
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("heading", { name: "🧩 Programme de l'atelier" })).toBeVisible();
+  const big = dialog.locator(".blocklyBlockCanvas");
+  await expect(big.locator(".blocklyPath").first()).toBeVisible(VISIBLE);
+  const before = (await big.boundingBox())!.width;
+  await dialog.locator(".blocklyZoomIn").click();
+  await expect.poll(async () => (await big.boundingBox())!.width).toBeGreaterThan(before * 1.1);
+
+  // The Python the CyberPi gets for these blocks.
+  await dialog.getByRole("radio", { name: "Python" }).click();
+  const python = dialog.getByTestId("program-python");
+  await expect(python).toContainText("for _ in range(4):");
+  await expect(python).toContainText("mbot2.forward(50, 1)");
+  await expect(python).toContainText("mbot2.turn(-90)");
+  await dialog.getByRole("button", { name: "Fermer" }).click();
+  await expect(dialog).toBeHidden();
+
+  // Straight to the Python, without the big picture.
+  await preview.getByRole("button", { name: "🐍 Python" }).click();
+  await expect(page.getByRole("dialog").getByTestId("program-python")).toContainText(
+    "mbot2.turn(-90)",
+  );
+});
+
+test("a program with a block this app doesn't draw still shows its Python", async ({
+  page,
+}) => {
+  const sent = review({
+    status: "pending",
+    reviewed: false,
+    reviewed_at: null,
+    review_notes: null,
+    program: {
+      blocks: {
+        blocks: [
+          {
+            type: "cyberpi.cyberpi_when_launch",
+            id: "start",
+            next: { block: { type: "mbot2.mbot2_jetpack", id: "new" } },
+          },
+        ],
+      },
+    },
+  });
+  await mockApi(page, { session: adminSession, submissions: [sent] });
+  await page.goto("/admin");
+
+  const preview = page.getByTestId("program");
+  await expect(preview).toContainText("🧩 Programme de l'atelier · 2 blocs", VISIBLE);
+  await preview.scrollIntoViewIfNeeded();
+  await expect(preview).toContainText("Ces blocs ne s'affichent pas ici.", VISIBLE);
+  await preview.getByRole("button", { name: "🐍 Python" }).click();
+  await expect(page.getByRole("dialog").getByTestId("program-python")).toContainText(
+    "# bloc inconnu : mbot2.mbot2_jetpack",
+  );
 });
 
 test("the mission form shows what his nephew will see, as it is typed", async ({

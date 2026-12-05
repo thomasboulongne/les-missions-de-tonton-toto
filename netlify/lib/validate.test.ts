@@ -5,6 +5,7 @@ import {
   oneOf,
   optionalCount,
   optionalMediaUrl,
+  optionalProgram,
   optionalString,
   requireBoolean,
   requireId,
@@ -102,5 +103,31 @@ describe("validate", () => {
     for (const bad of [3, -1, 1.5, "1", true]) {
       expect(() => optionalCount(bad, "f", 2)).toThrow(BadRequestError);
     }
+  });
+
+  it("takes a program from the atelier, or nothing", () => {
+    const program = {
+      blocks: {
+        languageVersion: 0,
+        blocks: [{ type: "cyberpi.cyberpi_when_launch", id: "a", x: 0, y: 0 }],
+      },
+      variables: [{ name: "ma variable", id: "v" }],
+    };
+    expect(optionalProgram(program, "program")).toBe(program);
+    expect(optionalProgram({}, "program")).toEqual({});
+    expect(optionalProgram(undefined, "program")).toBeNull();
+    expect(optionalProgram(null, "program")).toBeNull();
+    for (const bad of [
+      "program",
+      [program],
+      { blocks: [] },
+      { blocks: { blocks: {} } },
+      { variables: "x" },
+    ]) {
+      expect(() => optionalProgram(bad, "program")).toThrow(BadRequestError);
+    }
+    // Hundreds of blocks fit; a megabyte doesn't.
+    const huge = { blocks: { blocks: [{ type: "text", fields: { TEXT: "x".repeat(300_000) } }] } };
+    expect(() => optionalProgram(huge, "program")).toThrow(/too big/);
   });
 });
