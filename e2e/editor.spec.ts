@@ -103,3 +103,56 @@ test("a new variable is named in the page's own dialog", async ({ page }) => {
   await page.getByRole("button", { name: "Python" }).click();
   await expect(page.getByTestId("python")).toContainText("vitesse = 0");
 });
+
+test.describe("on a touch screen", () => {
+  test.use({ hasTouch: true });
+
+  test("a pinch zooms around the fingers and follows them", async ({ page, context }) => {
+    await page.goto("/atelier");
+    await openCategory(page, "Évènements");
+    const start = await paletteBlock(page, /^lorsque\s+CyberPi\s+démarre$/);
+    const flyout = (await page.locator(".blocklyFlyout").boundingBox())!;
+    const editor = (await page.locator("svg.blocklySvg").boundingBox())!;
+    // The part of the page right of the palette.
+    const left = flyout.x + flyout.width;
+    const width = editor.x + editor.width - left;
+    const middle = editor.y + editor.height / 2;
+    await drag(page, start, { x: left + width * 0.4, y: middle - 60 });
+    const block = page.locator("svg.blocklySvg .blocklyBlockCanvas > g.blocklyDraggable");
+    await expect(block).toHaveCount(1);
+    const before = (await block.boundingBox())!;
+
+    // Two fingers part to 2.5 times their gap, and slide a little meanwhile.
+    const from = { x: left + width * 0.6, y: middle, gap: width * 0.1 };
+    const to = { x: left + width * 0.55, y: middle + 20, gap: width * 0.25 };
+    const fingers = (t: number) => {
+      const x = from.x + (to.x - from.x) * t;
+      const y = from.y + (to.y - from.y) * t;
+      const half = (from.gap + (to.gap - from.gap) * t) / 2;
+      return [
+        { x: x - half, y, id: 0 },
+        { x: x + half, y, id: 1 },
+      ];
+    };
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: fingers(0) });
+    for (let step = 1; step <= 20; step++) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: fingers(step / 20),
+      });
+    }
+    await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+
+    // The block grew as much as the gap did, and what was between the
+    // fingers is still between them: nothing jumped.
+    const growth = to.gap / from.gap;
+    await expect
+      .poll(async () => (await block.boundingBox())!.width)
+      .toBeCloseTo(before.width * growth, -1);
+    const after = (await block.boundingBox())!;
+    expect(Math.abs(after.width - before.width * growth)).toBeLessThan(2);
+    expect(Math.abs(after.x - (to.x + (before.x - from.x) * growth))).toBeLessThan(2);
+    expect(Math.abs(after.y - (to.y + (before.y - from.y) * growth))).toBeLessThan(2);
+  });
+});

@@ -82,6 +82,21 @@
   overflow-wrap: normal;
 }
 
+/* The open palette reads as a panel over the page, not part of it: its own
+   grey (in blockly.ts), opaque enough to hide the page's dots, and an edge
+   with a soft shadow on its right. */
+.blockly :global(.blocklyFlyoutBackground) {
+  fill-opacity: 0.94;
+}
+
+.blockly :global(svg.blocklyFlyout) {
+  /* The background's rounded corners, for the edge to follow. */
+  border-radius: 0 8px 8px 0;
+  box-shadow:
+    1px 0 0 rgb(15 23 42 / 0.14),
+    4px 0 14px -6px rgb(15 23 42 / 0.18);
+}
+
 /* The Python: a console beside the blocks. */
 .python {
   display: flex;
