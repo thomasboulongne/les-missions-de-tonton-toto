@@ -1,11 +1,51 @@
-import { defineConfig } from "vite";
+import { readdirSync, readFileSync } from "node:fs";
+import { defineConfig, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import { VitePWA } from "vite-plugin-pwa";
+
+/** Where the editor finds scratch-blocks' pictures (see src/routes/Editor.tsx). */
+const BLOCKS_MEDIA = "blocks-media";
+const MEDIA_SOURCE = new URL("./node_modules/scratch-blocks/media/", import.meta.url);
+const MEDIA_TYPES: Record<string, string> = {
+  svg: "image/svg+xml",
+  png: "image/png",
+  gif: "image/gif",
+  cur: "image/x-icon",
+};
+
+/**
+ * scratch-blocks draws a few pictures from files it asks for by name (the
+ * loop arrow, the menus' arrow, the zoom buttons): this serves them at
+ * /blocks-media/ and copies them into the build. Not its sounds: the editor
+ * makes none.
+ */
+function scratchBlocksMedia(): Plugin {
+  const files = () =>
+    readdirSync(MEDIA_SOURCE).filter((name) => (name.split(".").pop() ?? "") in MEDIA_TYPES);
+  const read = (name: string) => readFileSync(new URL(name, MEDIA_SOURCE));
+  return {
+    name: "scratch-blocks-media",
+    configureServer(server) {
+      server.middlewares.use(`/${BLOCKS_MEDIA}/`, (req, res, next) => {
+        const name = decodeURIComponent((req.url ?? "").split("?")[0].replace(/^\//, ""));
+        if (!files().includes(name)) return next();
+        res.setHeader("Content-Type", MEDIA_TYPES[name.split(".").pop() ?? ""]);
+        res.end(read(name));
+      });
+    },
+    generateBundle() {
+      for (const name of files()) {
+        this.emitFile({ type: "asset", fileName: `${BLOCKS_MEDIA}/${name}`, source: read(name) });
+      }
+    },
+  };
+}
 
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    scratchBlocksMedia(),
     VitePWA({
       registerType: "autoUpdate",
       // Registered in src/main.tsx, except inside the Android and iOS apps.
@@ -47,6 +87,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
+        // The editor's block library is one 1.9 MB file: kept offline too,
+        // so the atelier opens at once on the tablet.
+        maximumFileSizeToCacheInBytes: 3 * 1024 * 1024,
         // Push notification handlers (public/custom-sw.js)
         importScripts: ["custom-sw.js"],
         // A new version takes over as soon as it is installed, so the app
@@ -62,6 +105,17 @@ export default defineConfig({
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        // The block library (about 2 MB) gets a file of its own, which
+        // keeps its name, and its place in the cache, from one version of
+        // the site to the next. Only the editor loads it.
+        manualChunks: (id) =>
+          id.includes("/node_modules/scratch-blocks/") ? "scratch-blocks" : undefined,
+      },
+    },
+  },
   server: {
     port: 5174,
   },

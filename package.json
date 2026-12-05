@@ -30,6 +30,7 @@
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.18.7",
+    "scratch-blocks": "^2.2.17",
     "sharp": "^0.35.6",
     "web-push": "^3.6.7",
     "zod": "^4.6.7",
