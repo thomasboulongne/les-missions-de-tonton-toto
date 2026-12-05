@@ -1,0 +1,32 @@
+/* The atelier's main action, at the end of its bar. */
+.send {
+  margin-left: 0.5rem;
+}
+
+.progress {
+  margin-block: 0.75rem;
+}
+
+/* A link-like third choice, on the left of the other two. */
+.other {
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  .send {
+    margin-left: 0.25rem;
+  }
+}
+
+/* A phone: just the icon, square like the bar's other buttons, its name
+   for screen readers. */
+@media (max-width: 540px) {
+  .send {
+    width: var(--base-button-height);
+    padding: 0;
+  }
+
+  .label {
+    display: none;
+  }
+}

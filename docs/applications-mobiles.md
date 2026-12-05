@@ -6,6 +6,7 @@ Ce que les apps ajoutent au site :
 
 - **Notifications natives** : par Apple (APNs) sur iPhone et iPad, par Google (Firebase Cloud Messaging) sur Android. Plus besoin d'ajouter le site à l'écran d'accueil sur iPhone.
 - **Appareil photo** : boutons « 📸 Prendre une photo » et « 🎬 Filmer » dans le formulaire de mission.
+- **Bluetooth** : « Envoyer » dans l'atelier met le programme dans le mBot2 (plugin `@capacitor-community/bluetooth-le`). Le site le fait aussi dans Chrome, sur ordinateur ou Android, mais ni Safari ni Firefox. À la première fois, l'app demande l'autorisation d'utiliser le Bluetooth ; sur Android elle ne demande pas la localisation (Android 12 et plus).
 - **Une vraie icône** (la mascotte, le mBot2 en agent secret) et un écran de démarrage bleu nuit.
 - **Au premier lancement**, l'app demande qui l'utilise : l'enfant (missions) ou Tonton Toto (l'app s'ouvre alors sur `/admin`, puisqu'une app n'a pas de barre d'adresse). On peut changer avec « 📱 Changer d'utilisateur » en bas de la page.
 

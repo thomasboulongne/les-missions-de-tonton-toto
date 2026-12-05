@@ -23,6 +23,7 @@ import { highlightPython } from "../editor/highlight";
 import { generatePython, type SerializedWorkspace } from "../editor/python";
 import { readProgram, writeProgram } from "../editor/saved";
 import { missionFromSearch } from "../lib/atelier";
+import { SendToRobot } from "../components/SendToRobot";
 import { loadNativeApp } from "../lib/platform";
 import styles from "./Editor.module.css";
 
@@ -111,6 +112,12 @@ export function Editor() {
     };
   }, [missionId]);
 
+  // What the robot gets: the blocks as they are now, not as the panel last showed them.
+  const program = () =>
+    workspace.current
+      ? generatePython(saveProgram(workspace.current) as SerializedWorkspace)
+      : python;
+
   const confirmClear = () =>
     setAsk({
       kind: "confirm",
@@ -183,12 +190,14 @@ export function Editor() {
               size="3"
               variant={showPython ? "solid" : "soft"}
               aria-pressed={showPython}
+              aria-label="Python"
               className={styles.pythonToggle}
               onClick={() => setShowPython((shown) => !shown)}
             >
               <CodeIcon />
-              Python
+              <span className={styles.pythonLabel}>Python</span>
             </Button>
+            <SendToRobot program={program} />
           </Flex>
         </header>
       </Theme>

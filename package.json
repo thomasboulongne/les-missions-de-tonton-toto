@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.17.0",
+    "@capacitor-community/bluetooth-le": "^8.4.0",
     "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.0.0",
     "@capacitor/push-notifications": "^9.0.2",
@@ -47,6 +48,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.2.5",
     "@types/react-dom": "^19.2.3",
+    "@types/web-bluetooth": "^0.0.20",
     "@types/web-push": "^3.6.4",
     "@vitejs/plugin-react": "^5.1.1",
     "eslint": "^9.39.1",
