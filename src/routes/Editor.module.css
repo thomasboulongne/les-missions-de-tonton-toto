@@ -97,6 +97,62 @@
     4px 0 14px -6px rgb(15 23 42 / 0.18);
 }
 
+/* The trash, drawn like the zoom buttons above it. A block dragged onto it
+   lifts its lid and turns it red, and looks about to go. */
+.blockly :global(.atelierTrashButton) {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.15s ease-out;
+}
+
+.blockly :global(.atelierTrash circle) {
+  fill: #fff;
+  stroke: rgb(35 31 32 / 0.15);
+  stroke-width: 2px;
+  transition:
+    fill 0.15s,
+    stroke 0.15s;
+}
+
+.blockly :global(.atelierTrash path) {
+  fill: none;
+  stroke: #575e75;
+  stroke-opacity: 0.75;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: stroke 0.15s;
+}
+
+.blockly :global(.atelierTrashLid) {
+  transform-box: fill-box;
+  transform-origin: left bottom;
+  transition: transform 0.15s ease-out;
+}
+
+.blockly :global(.atelierTrashOpen .atelierTrashButton) {
+  transform: scale(1.15);
+}
+
+.blockly :global(.atelierTrashOpen circle) {
+  fill: #e5484d;
+  stroke: #e5484d;
+}
+
+.blockly :global(.atelierTrashOpen path) {
+  stroke: #fff;
+  stroke-opacity: 1;
+}
+
+.blockly :global(.atelierTrashOpen .atelierTrashLid) {
+  transform: rotate(-30deg);
+}
+
+/* Blockly marks the dragged block when letting go would delete it. */
+.blockly :global(.blocklyDragging.blocklyDraggingDelete) {
+  opacity: 0.6;
+}
+
 /* The Python: a console beside the blocks. */
 .python {
   display: flex;
