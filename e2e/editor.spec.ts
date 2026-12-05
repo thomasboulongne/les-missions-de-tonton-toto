@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Locator, type Page } from "@playwright/test";
 
 // The atelier: mBlock's blocks for the mBot2 and the Python they make. It
 // needs no server, so nothing is mocked: a call to the API would fail.
@@ -16,13 +16,28 @@ async function paletteBlock(page: Page, text: RegExp) {
   });
 }
 
-/** Drags from `from` to `to` in small steps, the way a finger does. */
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+/**
+ * Drags from `from` to `to` in small steps, the way a finger does, and
+ * runs `beforeDrop` just before letting go.
+ */
+async function drag(
+  page: Page,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  beforeDrop?: () => Promise<void>,
+) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   await page.mouse.move(from.x + 30, from.y + 10, { steps: 4 });
   await page.mouse.move(to.x, to.y, { steps: 12 });
+  await beforeDrop?.();
   await page.mouse.up();
+}
+
+/** The middle of a box on the screen. */
+async function middle(locator: Locator) {
+  const { x, y, width, height } = (await locator.boundingBox())!;
+  return { x: x + width / 2, y: y + height / 2 };
 }
 
 async function openCategory(page: Page, name: string) {
@@ -102,6 +117,68 @@ test("a new variable is named in the page's own dialog", async ({ page }) => {
   ).toBeVisible(VISIBLE);
   await page.getByRole("button", { name: "Python" }).click();
   await expect(page.getByTestId("python")).toContainText("vitesse = 0");
+});
+
+/** The blocks on the page (not in the palette), one per stack. */
+const PAGE_BLOCKS = "svg.blocklySvg .blocklyBlockCanvas > g.blocklyDraggable";
+
+/** Drops « lorsque CyberPi démarre » on the page, right of the palette. */
+async function dropStartBlock(page: Page) {
+  await openCategory(page, "Évènements");
+  const start = await paletteBlock(page, /^lorsque\s+CyberPi\s+démarre$/);
+  const flyout = (await page.locator("svg.blocklyFlyout").boundingBox())!;
+  await drag(page, start, { x: flyout.x + flyout.width + 40, y: flyout.y + 120 });
+  const block = page.locator(PAGE_BLOCKS);
+  await expect(block).toHaveCount(1);
+  return block;
+}
+
+test("a tap on the page closes the palette, and a category opens it again", async ({ page }) => {
+  await page.goto("/atelier");
+  const block = await dropStartBlock(page);
+  const before = (await block.boundingBox())!;
+  const palette = page.locator("svg.blocklyFlyout");
+  const editor = (await page.locator("svg.blocklySvg").boundingBox())!;
+
+  // An empty spot of the page, away from the block and the buttons.
+  await page.mouse.click(editor.x + editor.width - 120, editor.y + editor.height / 2);
+  await expect(palette).toBeHidden();
+  await expect(page.getByRole("treeitem", { selected: true })).toHaveCount(0);
+  // The page didn't move under the block.
+  let after = (await block.boundingBox())!;
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+
+  // A category opens it again, right at that category.
+  await page.getByRole("treeitem", { name: "Moteurs" }).click();
+  await expect(palette).toBeVisible();
+  await expect(page.getByRole("treeitem", { name: "Moteurs", selected: true })).toBeVisible();
+  const title = (await palette.locator("text").filter({ hasText: /^Moteurs$/ }).boundingBox())!;
+  const top = (await palette.boundingBox())!.y;
+  expect(title.y - top).toBeGreaterThanOrEqual(0);
+  expect(title.y - top).toBeLessThan(40);
+  after = (await block.boundingBox())!;
+  expect(after.x).toBeCloseTo(before.x, 0);
+  expect(after.y).toBeCloseTo(before.y, 0);
+});
+
+test("a block dragged onto the trash is deleted, and « Annuler » brings it back", async ({
+  page,
+}) => {
+  await page.goto("/atelier");
+  const block = await dropStartBlock(page);
+  const trash = page.getByRole("img", { name: "Corbeille" });
+  await expect(trash).toBeVisible();
+
+  await drag(page, await middle(block.locator("image").first()), await middle(trash), async () => {
+    // The lid lifts over it.
+    await expect(trash).toHaveClass(/atelierTrashOpen/);
+  });
+  await expect(block).toHaveCount(0);
+  await expect(trash).not.toHaveClass(/atelierTrashOpen/);
+
+  await page.getByRole("button", { name: "Annuler" }).click();
+  await expect(block).toHaveCount(1);
 });
 
 test.describe("on a touch screen", () => {

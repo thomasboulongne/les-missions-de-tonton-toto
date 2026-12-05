@@ -220,6 +220,7 @@ function sizePalette() {
   interface Palette {
     width_: number;
     targetWorkspace: Workspace | null;
+    isVisible: () => boolean;
   }
   const palette = ScratchBlocks.CheckableContinuousFlyout.prototype as unknown as {
     getFlyoutScale: () => number;
@@ -227,6 +228,8 @@ function sizePalette() {
   };
   palette.getFlyoutScale = () => BLOCK_SCALE;
   palette.getWidth = function () {
+    // Closed, it takes no room: the page starts at the categories.
+    if (!this.isVisible()) return 0;
     const editorWidth = this.targetWorkspace?.getInjectionDiv().clientWidth || 1000;
     const min = Math.min(PALETTE_WIDTH.min, editorWidth * PALETTE_WIDTH.minShareOfEditor);
     const max = Math.max(min, editorWidth * PALETTE_WIDTH.maxShareOfEditor);
@@ -365,6 +368,181 @@ function zoomWithoutPalette(workspace: Workspace) {
   };
 }
 
+type CategoryItem = ScratchBlocks.ISelectableToolboxItem;
+
+/** Blockly's toolbox methods that the palette's opening and closing use. */
+interface PaletteToolbox {
+  getSelectedItem: () => CategoryItem | null;
+  updateFlyout_: (oldItem: CategoryItem | null, newItem: CategoryItem | null) => void;
+  deselectItem_: (item: CategoryItem) => void;
+}
+
+/**
+ * Opens or closes the palette. The blocks stay where they are on the
+ * screen: closing it shows the part of the page that was under it.
+ */
+function showPalette(workspace: Workspace, shown: boolean) {
+  const palette = workspace.getFlyout(false);
+  const canvas = workspace.getCanvas().getCTM();
+  if (!palette || !canvas || palette.isVisible() === shown) return;
+  palette.setVisible(shown);
+  // Blockly counts the scroll from the palette's edge, which just moved.
+  workspace.scrollX = canvas.e - workspace.getMetricsManager().getAbsoluteMetrics().left;
+  workspace.resize();
+  if (!shown) {
+    // No category is on show any more.
+    const toolbox = workspace.getToolbox() as unknown as PaletteToolbox | null;
+    const category = toolbox?.getSelectedItem();
+    if (toolbox && category) toolbox.deselectItem_(category);
+  }
+}
+
+/**
+ * A tap on the page closes the palette, to make room, and a category opens
+ * it again, right at that category. Closed, the categories take blocks
+ * dropped on them, as the open palette does.
+ */
+function closablePalette(workspace: Workspace) {
+  const toolbox = workspace.getToolbox();
+  const palette = workspace.getFlyout(false);
+  if (
+    !(toolbox instanceof ScratchBlocks.Toolbox) ||
+    !(palette instanceof ScratchBlocks.CheckableContinuousFlyout)
+  ) {
+    return;
+  }
+
+  workspace.addChangeListener((event) => {
+    if (
+      event.type === ScratchBlocks.Events.CLICK &&
+      (event as ScratchBlocks.Events.Click).targetType === "workspace"
+    ) {
+      showPalette(workspace, false);
+    }
+  });
+
+  const categories = toolbox as unknown as PaletteToolbox;
+  const scrollToCategory = categories.updateFlyout_.bind(toolbox);
+  categories.updateFlyout_ = (oldItem, newItem) => {
+    if (newItem && !palette.isVisible()) {
+      showPalette(workspace, true);
+      // Straight there, rather than scrolling past the other categories.
+      const blocks = palette.getWorkspace();
+      const top = palette.getCategoryScrollPosition(newItem.getName());
+      const { scrollHeight, viewHeight } = blocks.getMetrics();
+      if (top !== null) {
+        blocks.scrollbar?.setY(Math.min(Math.ceil(top) * blocks.scale, scrollHeight - viewHeight));
+      }
+    }
+    scrollToCategory(oldItem, newItem);
+  };
+
+  const paletteArea = toolbox.getClientRect.bind(toolbox);
+  toolbox.getClientRect = () =>
+    palette.isVisible()
+      ? paletteArea()
+      : ScratchBlocks.Toolbox.prototype.getClientRect.call(toolbox);
+}
+
+/** The trash's size, how far around it a finger still drops in it, and its gap to the edge. */
+const TRASH = { size: 48, reach: 16, margin: 20 };
+
+/**
+ * The trash, at the bottom right of the page under the zoom buttons: a
+ * block dragged onto it lifts its lid, and is deleted when dropped there.
+ * The palette takes blocks back too, as in Scratch, but less visibly.
+ */
+class Trash extends ScratchBlocks.DeleteArea implements ScratchBlocks.IPositionable {
+  override id = "trash";
+  private readonly workspace: Workspace;
+  private readonly group: SVGElement;
+  private top = 0;
+  private left = 0;
+
+  constructor(workspace: Workspace) {
+    super();
+    this.workspace = workspace;
+    const svg = ScratchBlocks.utils.dom.createSvgElement;
+    const { size } = TRASH;
+    this.group = svg(
+      "g",
+      { class: "atelierTrash", role: "img", "aria-label": "Corbeille" },
+      workspace.getSvgGroup(),
+    );
+    svg("title", {}, this.group).textContent = "Glisse un bloc ici pour le supprimer";
+    const button = svg("g", { class: "atelierTrashButton" }, this.group);
+    svg("circle", { cx: size / 2, cy: size / 2, r: size / 2 - 1 }, button);
+    // The header's trash, 24 wide, in the middle.
+    const icon = svg("g", { transform: `translate(${size / 2 - 12}, ${size / 2 - 12})` }, button);
+    svg("path", { class: "atelierTrashLid", d: "M3 6h18M8 6V4h8v2" }, icon);
+    svg("path", { d: "M19 6l-1 14H6L5 6M10 11v5M14 11v5" }, icon);
+
+    const { Capability } = ScratchBlocks.ComponentManager;
+    workspace.getComponentManager().addComponent({
+      component: this,
+      // Placed before the zoom buttons (2): it takes the corner, they go above it.
+      weight: 1,
+      capabilities: [Capability.DELETE_AREA, Capability.DRAG_TARGET, Capability.POSITIONABLE],
+    });
+  }
+
+  position(metrics: ScratchBlocks.MetricsManager.UiMetrics, placed: ScratchBlocks.utils.Rect[]) {
+    const { uiPosition, utils } = ScratchBlocks;
+    const { size, margin } = TRASH;
+    const corner = uiPosition.getCornerOppositeToolbox(this.workspace, metrics);
+    // In line with the zoom buttons, 36 wide and 20 from the edge.
+    const fromEdge = margin + 18 - size / 2;
+    const start = uiPosition.getStartPositionRect(
+      corner,
+      new utils.Size(size, size),
+      fromEdge,
+      margin,
+      metrics,
+      this.workspace,
+    );
+    const bump =
+      corner.vertical === uiPosition.verticalPosition.TOP
+        ? uiPosition.bumpDirection.DOWN
+        : uiPosition.bumpDirection.UP;
+    const { top, left } = uiPosition.bumpPositionRect(start, margin, bump, placed);
+    this.top = top;
+    this.left = left;
+    this.group.setAttribute("transform", `translate(${left}, ${top})`);
+  }
+
+  getBoundingRectangle() {
+    const { size } = TRASH;
+    return new ScratchBlocks.utils.Rect(this.top, this.top + size, this.left, this.left + size);
+  }
+
+  /** Where a finger drops in the trash, on the screen. */
+  override getClientRect() {
+    const { size, reach } = TRASH;
+    const page = this.workspace.getParentSvg().getBoundingClientRect();
+    const top = page.top + this.top;
+    const left = page.left + this.left;
+    return new ScratchBlocks.utils.Rect(
+      top - reach,
+      top + size + reach,
+      left - reach,
+      left + size + reach,
+    );
+  }
+
+  // Blockly asks wouldDelete() first, on every move.
+  override onDragOver() {
+    this.group.classList.toggle("atelierTrashOpen", this.wouldDelete_);
+  }
+
+  override onDragExit() {
+    this.group.classList.remove("atelierTrashOpen");
+  }
+
+  override onDrop() {
+    this.group.classList.remove("atelierTrashOpen");
+  }
+}
+
 let defined = false;
 
 /**
@@ -446,11 +624,18 @@ function createToolbox(): ScratchBlocks.utils.toolbox.ToolboxInfo {
   return { kind: "categoryToolbox", contents: CATEGORIES.map(toolboxCategory) };
 }
 
-/** Draws the palette again: scratch-blocks only does it when asked. */
+/**
+ * Draws the palette again: scratch-blocks only does it when asked. Blockly
+ * redraws an open palette (it lets go of the old one as it closes it), so
+ * a closed palette opens for it, and closes again after.
+ */
 function redrawToolbox(workspace: Workspace) {
   // No toolbox any more once the page has closed the editor.
   const toolbox = workspace.getToolbox() as { forceRerender?: () => void } | null;
+  const closed = workspace.getFlyout(false)?.isVisible() === false;
+  if (closed) showPalette(workspace, true);
   toolbox?.forceRerender?.();
+  if (closed) showPalette(workspace, false);
 }
 
 /**
@@ -550,6 +735,9 @@ export function createWorkspace(container: Element, options: EditorOptions): Wor
   });
   keepViewInReach(workspace);
   zoomWithoutPalette(workspace);
+  closablePalette(workspace);
+  new Trash(workspace);
+  workspace.resize();
 
   workspace.registerToolboxCategoryCallback("VARIABLE", variablesFlyout);
   workspace.registerButtonCallback("CREATE_VARIABLE", (button) => {
