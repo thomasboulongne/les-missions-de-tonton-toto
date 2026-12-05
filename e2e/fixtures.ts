@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test";
 import type {
   Mission,
+  Program,
   ProgressStep,
   SubmissionWithMission,
 } from "../src/types";
@@ -22,6 +23,75 @@ export const mission: Mission = {
   is_draft: false,
 };
 
+const number = (id: string, value: number) => ({
+  shadow: { type: "math_number", id, fields: { NUM: value } },
+});
+
+/**
+ * A program from the atelier, as it saves it: 4 times, move forward then
+ * turn left (4 blocks).
+ */
+export const program: Program = {
+  blocks: {
+    blocks: [
+      {
+        type: "cyberpi.cyberpi_when_launch",
+        id: "start",
+        fields: {},
+        next: {
+          block: {
+            type: "control_repeat",
+            id: "loop",
+            inputs: {
+              TIMES: number("times", 4),
+              SUBSTACK: {
+                block: {
+                  type: "mbot2.mbot2_move_direction_with_time",
+                  id: "move",
+                  fields: { DIRECTION: "forward" },
+                  inputs: { POWER: number("power", 50), TIME: number("time", 1) },
+                  next: {
+                    block: {
+                      type: "mbot2.mbot2_cw_and_ccw_with_angle",
+                      id: "turn",
+                      fields: { fieldMenu_1: "cw" },
+                      inputs: { ANGLE: number("angle", 90) },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ],
+  },
+  variables: [{ name: "ma variable", id: "var" }],
+};
+
+/**
+ * The atelier kept `saved` for mission `missionId` (no mission: the atelier
+ * on its own) on the device before the test. What it saves afterwards
+ * stays, through reloads.
+ */
+export async function keepProgram(page: Page, missionId: number | null, saved: Program) {
+  await page.addInitScript(
+    ({ key, value }) => {
+      try {
+        if (localStorage.getItem(key) === null) {
+          localStorage.setItem(key, JSON.stringify(value));
+        }
+      } catch {
+        // about:blank has no storage.
+      }
+    },
+    {
+      key: missionId ? `atelier-programme-mission-${missionId}` : "atelier-programme",
+      value: saved,
+    },
+  );
+}
+
 export function review(
   overrides: Partial<SubmissionWithMission> = {},
 ): SubmissionWithMission {
@@ -39,6 +109,7 @@ export function review(
     status: "approved",
     reviewed_at: new Date().toISOString(),
     hints_used: null,
+    program: null,
     ...overrides,
   };
 }

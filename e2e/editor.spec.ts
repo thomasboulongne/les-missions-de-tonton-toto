@@ -1,4 +1,5 @@
 import { test, expect, type Locator, type Page } from "@playwright/test";
+import { keepProgram, mission, program } from "./fixtures";
 
 // The atelier: mBlock's blocks for the mBot2 and the Python they make. It
 // needs no server, so nothing is mocked: a call to the API would fail.
@@ -179,6 +180,36 @@ test("a block dragged onto the trash is deleted, and « Annuler » brings it bac
 
   await page.getByRole("button", { name: "Annuler" }).click();
   await expect(block).toHaveCount(1);
+});
+
+test("opened for a mission, the atelier keeps that mission's program apart", async ({
+  page,
+}) => {
+  const saved = (key: string) => page.evaluate((name) => localStorage.getItem(name), key);
+  await keepProgram(page, mission.id, program);
+  await page.goto(`/atelier?mission=${mission.id}`);
+  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveAttribute("href", "/");
+  await page.getByRole("button", { name: "Python" }).click();
+  const python = page.getByTestId("python");
+  await expect(python).toContainText("for _ in range(4):", VISIBLE);
+  await expect(python).toContainText("mbot2.forward(50, 1)");
+  await expect(python).toContainText("mbot2.turn(-90)");
+
+  // Another mission starts on an empty page, and keeps what he builds there.
+  await page.goto("/atelier?mission=3");
+  await dropStartBlock(page);
+  await expect
+    .poll(() => saved("atelier-programme-mission-3"))
+    .toContain("cyberpi.cyberpi_when_launch");
+  expect(await saved(`atelier-programme-mission-${mission.id}`)).toContain(
+    "mbot2.mbot2_cw_and_ccw_with_angle",
+  );
+
+  // The atelier on its own has neither, and no mission to go back to.
+  await page.goto("/atelier");
+  await page.getByRole("button", { name: "Python" }).click();
+  await expect(page.getByTestId("python")).toContainText("même sans bloc", VISIBLE);
+  await expect(page.getByRole("link", { name: "Retour à la mission" })).toHaveCount(0);
 });
 
 test.describe("on a touch screen", () => {

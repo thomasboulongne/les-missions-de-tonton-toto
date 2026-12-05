@@ -18,13 +18,13 @@ import {
   type Dialogs,
   type Workspace,
 } from "../editor/blockly";
+import { Link, useSearchParams } from "react-router-dom";
 import { highlightPython } from "../editor/highlight";
 import { generatePython, type SerializedWorkspace } from "../editor/python";
+import { readProgram, writeProgram } from "../editor/saved";
+import { missionFromSearch } from "../lib/atelier";
 import { loadNativeApp } from "../lib/platform";
 import styles from "./Editor.module.css";
-
-/** The program in progress, kept on the device between visits. */
-const STORAGE_KEY = "atelier-programme";
 
 /** Served by the scratchBlocksMedia plugin in vite.config.ts. */
 const MEDIA = "/blocks-media/";
@@ -42,21 +42,15 @@ type Ask =
     }
   | { kind: "alert"; message: string; done: () => void };
 
-function readSaved(): object | null {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    return saved ? (JSON.parse(saved) as object) : null;
-  } catch {
-    return null;
-  }
-}
-
 /**
  * The atelier: mBlock's blocks for the mBot2, all in the palette from the
- * start, and the Python they make for the CyberPi. A preview for now, not
- * linked from the app: the robot connection comes next.
+ * start, and the Python they make for the CyberPi. Opened for a mission
+ * (`?mission=12`), it keeps that mission's program, which goes with the
+ * mission when he sends it; opened on its own, it is a sandbox.
  */
 export function Editor() {
+  const [search] = useSearchParams();
+  const missionId = missionFromSearch(search);
   const host = useRef<HTMLDivElement>(null);
   const workspace = useRef<Workspace | null>(null);
   const [python, setPython] = useState("");
@@ -80,7 +74,11 @@ export function Editor() {
       confirm: (message, done) => setAsk({ kind: "confirm", message, done }),
       alert: (message, done) => setAsk({ kind: "alert", message, done: () => done?.() }),
     };
-    const editor = createWorkspace(container, { media: MEDIA, dialogs, program: readSaved() });
+    const editor = createWorkspace(container, {
+      media: MEDIA,
+      dialogs,
+      program: readProgram(missionId),
+    });
     workspace.current = editor;
 
     const update = () => {
@@ -90,11 +88,7 @@ export function Editor() {
         undo: editor.getUndoStack().length > 0,
         redo: editor.getRedoStack().length > 0,
       });
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-      } catch {
-        // Private browsing or a full storage: the program stays on screen.
-      }
+      writeProgram(missionId, state);
     };
     update();
 
@@ -115,7 +109,7 @@ export function Editor() {
       editor.dispose();
       workspace.current = null;
     };
-  }, []);
+  }, [missionId]);
 
   const confirmClear = () =>
     setAsk({
@@ -134,6 +128,19 @@ export function Editor() {
       <Theme appearance="dark" asChild>
         <header className={styles.header}>
           <Flex align="center" gap="2" className={styles.brand}>
+            {missionId && (
+              <IconButton
+                asChild
+                size="3"
+                variant="ghost"
+                color="gray"
+                className={styles.back}
+              >
+                <Link to="/" aria-label="Retour à la mission" title="Retour à la mission">
+                  <BackIcon />
+                </Link>
+              </IconButton>
+            )}
             <h1 className={styles.title}>Atelier</h1>
             <Badge color="cyan" variant="soft" className={styles.badge}>
               aperçu
@@ -374,6 +381,14 @@ function UndoIcon({ flipped }: { flipped?: boolean }) {
     <Icon flipped={flipped}>
       <path d="M9 14 4 9l5-5" />
       <path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" />
+    </Icon>
+  );
+}
+
+function BackIcon() {
+  return (
+    <Icon>
+      <path d="M15 18l-6-6 6-6" />
     </Icon>
   );
 }

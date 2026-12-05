@@ -24,7 +24,7 @@ async function migrate(sql: Sql): Promise<void> {
     WHERE table_schema = current_schema()
       AND (
         (table_name = 'missions' AND column_name IN ('position', 'is_draft'))
-        OR (table_name = 'submissions' AND column_name = 'hints_used')
+        OR (table_name = 'submissions' AND column_name IN ('hints_used', 'program'))
       )
   `;
   const has = (table: string, name: string) =>
@@ -47,6 +47,9 @@ async function migrate(sql: Sql): Promise<void> {
       ADD COLUMN IF NOT EXISTS hints_used SMALLINT
       CHECK (hints_used BETWEEN 0 AND 2)
     `;
+  }
+  if (!has("submissions", "program")) {
+    await sql`ALTER TABLE submissions ADD COLUMN IF NOT EXISTS program JSONB`;
   }
 
   // Missions without a place in the order (all of them the first time) go

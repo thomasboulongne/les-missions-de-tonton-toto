@@ -19,6 +19,7 @@ import { MissionForm } from "../components/MissionForm";
 import { DifficultyBadge } from "../components/DifficultyBadge";
 import { OptimizedImage } from "../components/OptimizedImage";
 import { NotificationToggle } from "../components/NotificationToggle";
+import { ProgramView } from "../components/ProgramView";
 import { ChangeAppUser } from "../components/NativeApp";
 import { useSession } from "../components/Auth";
 import { logout } from "../lib/auth";
@@ -670,11 +671,13 @@ export function Admin() {
                       {getStatusBadge(submission.status)}
                     </Flex>
 
-                    {/* On a computer: the video and the photo big on the
+                    {/* On a computer: the video and the program big on the
                         left, what he wrote and the answer on the right. */}
                     <div
                       className={`${styles.reviewLayout} ${
-                        submission.media_url || submission.media_url_2
+                        submission.media_url ||
+                        submission.media_url_2 ||
+                        submission.program
                           ? styles.withMedia
                           : ""
                       }`}
@@ -703,12 +706,20 @@ export function Admin() {
                         )}
                       </Box>
 
-                      {(submission.media_url || submission.media_url_2) && (
+                      {(submission.media_url ||
+                        submission.media_url_2 ||
+                        submission.program) && (
                         <Box className={styles.mediaColumn}>
                           {submission.media_url && (
                             <SubmissionMedia
                               url={submission.media_url}
                               label="🤖 Vidéo du robot"
+                            />
+                          )}
+                          {submission.program && (
+                            <ProgramView
+                              program={submission.program}
+                              label="🧩 Programme de l'atelier"
                             />
                           )}
                           {submission.media_url_2 && (

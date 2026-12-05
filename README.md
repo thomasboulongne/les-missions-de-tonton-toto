@@ -7,12 +7,13 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Page d'accueil** : Affiche la mission en cours avec histoire, objectif, contraintes et critères de réussite
 - **Indices progressifs** : Deux indices cachés que l'enfant peut révéler progressivement ; Tonton Toto voit combien il en a ouvert avant d'envoyer sa mission
 - **Progression et autocollants** : sur l'accueil, « Mission 3 sur 5 » avec un autocollant par mission réussie ; chaque validation fait gagner un autocollant, que l'enfant retrouve dans sa collection aux archives
-- **Soumission de mission** : Formulaire pour décrire comment s'est passée la mission
+- **Atelier** : les blocs mBlock du mBot2 en français et le Python qu'ils donnent ; ouvert depuis la mission (« Programmer ma mission »), il garde un programme par mission sur l'appareil
+- **Soumission de mission** : Formulaire pour décrire comment s'est passée la mission ; le programme de l'atelier part avec elle, à la place de la capture d'écran
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
 - **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
-- **Archives** : les missions déjà atteintes avec leurs soumissions (vidéo et capture affichées dans la page) et leurs statuts ; les suivantes restent une surprise
+- **Archives** : les missions déjà atteintes avec leurs soumissions (vidéo, programme et capture affichés dans la page) et leurs statuts ; les suivantes restent une surprise
 - **Ordre des missions et brouillons** : Tonton Toto range les prochaines missions avec des flèches (l'enfant les fait dans cet ordre) et peut préparer une mission en brouillon, invisible pour l'enfant jusqu'à ce qu'il la publie
-- **Administration** : création de missions, soumissions à valider en premier, review avec « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
+- **Administration** : création de missions, soumissions à valider en premier, review avec les blocs du programme envoyé (en grand ou en Python), « Approuver » / « À retravailler » + message personnalisé, et pour chaque action la confirmation que l'enfant a été prévenu (ou l'erreur)
 - **Idées de missions** : à la création d'une mission, 26 missions prêtes en 6 chapitres avec la prochaine étape conseillée, ou une mission inventée par l'IA d'après ce que l'enfant a déjà réussi ; l'idée choisie remplit le formulaire, à relire avant de créer la mission (voir [Idées de missions](#idées-de-missions))
 - **Apps Android et iPhone** : le même site dans une app, avec les notifications natives et l'appareil photo (voir [docs/applications-mobiles.md](docs/applications-mobiles.md))
 
@@ -45,7 +46,7 @@ npx netlify dev
 2. Copier la connection string dans les variables d'environnement Netlify (`DATABASE_URL`). Avec Netlify DB, la variable `NETLIFY_DATABASE_URL` qu'il crée suffit.
 3. Exécuter le script SQL dans `db/schema.sql` pour créer les tables
 
-Une base créée avec une ancienne version du script reçoit les nouvelles colonnes toute seule au premier appel des fonctions (`netlify/lib/schema.ts` pour l'ordre et les brouillons des missions et le nombre d'indices des soumissions, `netlify/lib/push.ts` pour le rôle des appareils). Les missions existantes gardent l'ordre dans lequel elles ont été créées.
+Une base créée avec une ancienne version du script reçoit les nouvelles colonnes toute seule au premier appel des fonctions (`netlify/lib/schema.ts` pour l'ordre et les brouillons des missions, le nombre d'indices et le programme des soumissions, `netlify/lib/push.ts` pour le rôle des appareils). Les missions existantes gardent l'ordre dans lequel elles ont été créées.
 
 ## Accès et mots de passe
 
@@ -175,12 +176,15 @@ src/
 │   ├── MissionIdeas/       # Missions prêtes, mission inventée par l'IA, règles d'écriture
 │   ├── NativeApp/          # Dans les apps : « Qui utilise cette app ? », notifications touchées
 │   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
+│   ├── ProgramView/        # Un programme de l'atelier en lecture seule : aperçu, plein écran, Python
 │   └── SubmissionDialog/
+├── editor/             # L'atelier : blocs, Python, programme gardé par mission, aperçu en lecture seule
 ├── hooks/
 │   └── useHomeAnimations.ts
 ├── lib/
 │   ├── api.ts                # Client API
 │   ├── appUser.ts            # Qui utilise l'app (enfant ou Tonton Toto)
+│   ├── atelier.ts            # Le lien d'une mission vers son atelier
 │   ├── auth.ts               # Connexion / déconnexion
 │   ├── missionIdeas.ts       # Demander une mission à l'IA et attendre le résultat
 │   ├── nativeApp.ts          # Plugins natifs, chargés seulement dans les apps
@@ -191,6 +195,7 @@ src/
 ├── routes/
 │   ├── Home.tsx        # Page d'accueil (mission en cours + feedback)
 │   ├── Archives.tsx    # Archives des missions
+│   ├── Editor.tsx      # L'atelier de blocs
 │   └── Admin.tsx       # Administration (missions, reviews, notifications)
 ├── missions/           # Missions prêtes, règles d'écriture, blocs mBlock en français
 ├── styles/
@@ -233,6 +238,7 @@ docs/                   # Guide des apps mobiles
 | `/`         | Mission en cours                   |
 | `/missions` | Archives de toutes les missions    |
 | `/admin`    | Administration (création + review) |
+| `/atelier`  | Atelier de blocs (`?mission=<id>` : le programme de cette mission) |
 
 ## API Endpoints
 
@@ -252,7 +258,7 @@ docs/                   # Guide des apps mobiles
 | `/.netlify/functions/mission-ideas?job=<id>`           | GET     | Où en est la demande, et la mission une fois prête (admin)    |
 | `/.netlify/functions/submissions`                      | GET     | Liste des soumissions                                         |
 | `/.netlify/functions/submissions?reviewed_since=<ISO>` | GET     | Soumissions revues depuis une date                            |
-| `/.netlify/functions/submissions`                      | POST    | Créer une soumission (`hints_used` : indices ouverts, 0 à 2)  |
+| `/.netlify/functions/submissions`                      | POST    | Créer une soumission (`hints_used` : indices ouverts, 0 à 2 ; `program` : le programme de l'atelier) |
 | `/.netlify/functions/submissions`                      | PATCH   | Reviewer une soumission (status: pending/approved/needs_work) |
 | `/.netlify/functions/upload`                           | POST    | Envoyer un petit fichier (multipart, champ `file`)            |
 | `/.netlify/functions/upload?step=start`                | POST    | Commencer un envoi par morceaux (`contentType`, `size`)       |

@@ -37,7 +37,7 @@ type CategoryInfo = ScratchBlocks.utils.toolbox.CategoryInfo & {
 const DEFAULT_VARIABLE = "ma variable";
 
 /** mBlock's size for the blocks, the same in the palette as on the page. */
-const BLOCK_SCALE = 0.8;
+export const BLOCK_SCALE = 0.8;
 
 /**
  * The palette is as wide as its widest block, within these bounds: at
@@ -98,7 +98,7 @@ function blockStyle([primary, secondary, tertiary]: readonly string[]) {
   };
 }
 
-function createTheme(): ScratchBlocks.Theme {
+export function createTheme(): ScratchBlocks.Theme {
   const styles: Record<string, unknown> = { ...EDITOR_COLOURS };
   for (const [name, colours] of Object.entries(SCRATCH_COLOURS)) {
     styles[name] = blockStyle(colours);
@@ -549,7 +549,7 @@ let defined = false;
  * French, mBlock's words, the robot's blocks, and a pinch that follows the
  * fingers. Once per page.
  */
-function defineBlocks() {
+export function defineBlocks() {
   if (defined) return;
   defined = true;
   ScratchBlocks.ScratchMsgs.setLocale("fr");

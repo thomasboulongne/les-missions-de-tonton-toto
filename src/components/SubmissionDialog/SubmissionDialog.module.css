@@ -26,6 +26,14 @@
   resize: vertical;
 }
 
+/* The atelier's program, already on board. */
+.program {
+  padding: 0.75rem 1rem;
+  background: var(--accent-a2);
+  border: 1px solid var(--accent-a6);
+  border-radius: var(--radius-3);
+}
+
 .actions {
   position: sticky;
   bottom: 0;

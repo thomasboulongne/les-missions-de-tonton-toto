@@ -34,6 +34,12 @@
   min-width: 0;
 }
 
+/* Back to the mission he is programming: the arrow lines up with the
+   bar's edge, as the title does without it. */
+.back {
+  margin-left: -0.5rem;
+}
+
 .title {
   margin: 0;
   font-family: var(--font-display);

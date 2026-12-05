@@ -156,6 +156,64 @@
   }
 }
 
+/* The way into the atelier, right under the mission: a console panel that
+   reads as the next step. */
+.atelierLink {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+  margin: 1.5rem 0;
+  padding: 1rem 1.25rem;
+  color: var(--mc-text);
+  text-decoration: none;
+  background: var(--mc-console);
+  border: 1px solid rgb(0 229 255 / 0.55);
+  border-radius: 12px;
+  box-shadow: 0 0 24px -10px rgb(0 229 255 / 0.6);
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+.atelierLink:hover {
+  border-color: var(--mc-cyan);
+  box-shadow: 0 0 28px -8px rgb(0 229 255 / 0.8);
+}
+
+.atelierLink:focus-visible {
+  outline: 2px solid var(--mc-cyan);
+  outline-offset: 2px;
+}
+
+.atelierIcon {
+  font-size: 2rem;
+  line-height: 1;
+}
+
+.atelierText {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-width: 0;
+}
+
+.atelierTitle {
+  font-family: var(--font-display);
+  font-size: 1.1875rem;
+  font-weight: 700;
+  color: var(--mc-cyan);
+}
+
+.atelierHint {
+  color: var(--mc-muted);
+}
+
+.atelierArrow {
+  font-size: 1.5rem;
+  color: var(--mc-cyan);
+}
+
 /* Tonton's advice while he works on it again: a message on the console,
    in coaching purple. */
 .standingAdvice {
