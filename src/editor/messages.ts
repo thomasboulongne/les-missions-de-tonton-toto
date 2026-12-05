@@ -2,7 +2,8 @@
  * mBlock's French for Scratch's own blocks, where it differs from Scratch's
  * French: « pour toujours », not « répéter indéfiniment ». Blockly message
  * keys; %1, %2 are the slots. Copied from ide.mblock.cc in French,
- * December 2026.
+ * December 2026. The mission hints quote these words, since he builds the
+ * missions in mBlock; the atelier shows PLAIN_MESSAGES over them.
  */
 export const MBLOCK_MESSAGES: Readonly<Record<string, string>> = {
   CONTROL_WAIT: "attendre %1 secs",
@@ -33,5 +34,25 @@ export const MBLOCK_MESSAGES: Readonly<Record<string, string>> = {
   DEFAULT_BROADCAST_MESSAGE_NAME: "message",
 };
 
-/** mBlock's own loop, Python's `while`: « pendant la répétition de ». */
-export const IF_REPEAT_MESSAGE = "pendant la répétition de %1";
+/**
+ * What the atelier shows where mBlock's French reads badly: Scratch's own
+ * French where it has the block, which he may know from school.
+ */
+export const PLAIN_MESSAGES: Readonly<Record<string, string>> = {
+  CONTROL_WAIT: "attendre %1 secondes",
+  CONTROL_REPEAT: "répéter %1 fois",
+  CONTROL_FOREVER: "répéter indéfiniment",
+  CONTROL_WAITUNTIL: "attendre jusqu'à ce que %1",
+  CONTROL_REPEATUNTIL: "répéter jusqu'à ce que %1",
+  CONTROL_STOP: "arrêter",
+  // The robot has no « objet » (sprite).
+  CONTROL_STOP_OTHER: "les autres programmes",
+  OPERATORS_NOT: "non %1",
+  DATA_SETVARIABLETO: "mettre %1 à %2",
+};
+
+/** mBlock's own loop, Python's `while`, as mBlock words it. */
+export const MBLOCK_IF_REPEAT_MESSAGE = "pendant la répétition de %1";
+
+/** The same loop as the atelier shows it. */
+export const IF_REPEAT_MESSAGE = "répéter tant que %1";

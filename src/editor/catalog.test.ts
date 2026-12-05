@@ -6,10 +6,16 @@ import {
   STYLES,
   defaultLabel,
   isBlockSpec,
+  mblockLabel,
   type BlockSpec,
   type ScratchBlock,
 } from "./catalog";
-import { IF_REPEAT_MESSAGE, MBLOCK_MESSAGES as MSG } from "./messages";
+import {
+  IF_REPEAT_MESSAGE,
+  MBLOCK_IF_REPEAT_MESSAGE,
+  MBLOCK_MESSAGES as MSG,
+  PLAIN_MESSAGES,
+} from "./messages";
 
 const ALL = CATEGORIES.flatMap((category) => category.blocks);
 
@@ -22,7 +28,7 @@ const SCRATCH_LABELS: Record<string, string> = {
   control_if_else: `${MSG.CONTROL_IF} ${MSG.CONTROL_ELSE}`,
   control_wait_until: MSG.CONTROL_WAITUNTIL,
   control_repeat_until: MSG.CONTROL_REPEATUNTIL,
-  control_if_repeat_new: IF_REPEAT_MESSAGE,
+  control_if_repeat_new: MBLOCK_IF_REPEAT_MESSAGE,
   control_stop: `${MSG.CONTROL_STOP} ${MSG.CONTROL_STOP_ALL}`,
   event_whenbroadcastreceived: MSG.EVENT_WHENBROADCASTRECEIVED,
   event_broadcast: MSG.EVENT_BROADCAST,
@@ -39,9 +45,9 @@ const SCRATCH_LABELS: Record<string, string> = {
   data_hidevariable: MSG.DATA_HIDEVARIABLE,
 };
 
-/** What the nephew reads on each block of the palette. */
+/** Each block of the palette as mBlock shows it, which the missions quote. */
 function label(block: BlockSpec | ScratchBlock): string {
-  if (isBlockSpec(block)) return defaultLabel(block);
+  if (isBlockSpec(block)) return mblockLabel(block);
   const message = SCRATCH_LABELS[block.type];
   if (!message) throw new Error(`No label for ${block.type}`);
   return message.replace(/%\d/g, "x");
@@ -80,9 +86,20 @@ describe("the editor's blocks", () => {
 
   it("name each slot of a label in its arguments, and each argument in its label", () => {
     for (const block of BLOCK_SPECS.values()) {
-      const slots = [...block.label.matchAll(/\[(\w+)\]/g)].map((m) => m[1]);
-      expect(slots.sort(), block.type).toEqual(Object.keys(block.args).sort());
+      for (const label of [block.label, block.mblock ?? block.label]) {
+        const slots = [...label.matchAll(/\[(\w+)\]/g)].map((m) => m[1]);
+        expect(slots.sort(), block.type).toEqual(Object.keys(block.args).sort());
+      }
     }
+  });
+
+  it("keep the slots of Scratch's blocks where the atelier rewords them", () => {
+    const slots = (message: string) => (message.match(/%\d/g) ?? []).sort();
+    for (const [key, message] of Object.entries(PLAIN_MESSAGES)) {
+      expect(MSG[key], key).toBeDefined();
+      expect(slots(message), key).toEqual(slots(MSG[key]));
+    }
+    expect(slots(IF_REPEAT_MESSAGE)).toEqual(slots(MBLOCK_IF_REPEAT_MESSAGE));
   });
 
   it("start menus on one of their own choices", () => {
@@ -95,15 +112,29 @@ describe("the editor's blocks", () => {
     }
   });
 
-  it("read the way mBlock shows them in its palette", () => {
-    const labels = Object.fromEntries(
-      [...BLOCK_SPECS.values()].map((block) => [block.type, defaultLabel(block)]),
-    );
-    expect(labels["mbot2.mbot2_move_direction_with_time"]).toBe(
+  it("read in plain French, with mBlock's words kept for the mission hints", () => {
+    const block = (type: string) => BLOCK_SPECS.get(type)!;
+    const both = (type: string) => [defaultLabel(block(type)), mblockLabel(block(type))];
+    expect(both("mbot2.mbot2_move_direction_with_time")).toEqual([
       "avancer à 50 tr/min pendant 1 secondes",
-    );
-    expect(labels["mbot2.mbot2_encoder_motor_stop"]).toBe("arrêter le moteur encodeur tout");
-    expect(labels["cyberpi.cyberpi_direction_key_press"]).toBe("joystick milieu appuyé ?");
-    expect(labels["cyberpi.cyberpi_display_clear"]).toBe("effacer l’écran");
+      "avancer à 50 tr/min pendant 1 secondes",
+    ]);
+    expect(both("mbot2.mbot2_encoder_motor_stop")).toEqual([
+      "arrêter les deux moteurs",
+      "arrêter le moteur encodeur tout",
+    ]);
+    expect(both("cyberpi.cyberpi_direction_key_press")).toEqual([
+      "joystick appuyé au milieu ?",
+      "joystick milieu appuyé ?",
+    ]);
+    expect(both("cyberpi.cyberpi_shaked_value")).toEqual([
+      "intensité de la secousse",
+      "force de secousse",
+    ]);
+    expect(both("cyberpi.cyberpi_led_off_2")).toEqual([
+      "éteindre toutes les LED",
+      "éteindre la LED tous",
+    ]);
+    expect(both("cyberpi.cyberpi_display_clear")).toEqual(["effacer l’écran", "effacer l’écran"]);
   });
 });
