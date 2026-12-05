@@ -7,7 +7,7 @@ Une application web "Mission Control" pour un jeu de programmation mBot2 destin�
 - **Page d'accueil** : Affiche la mission en cours avec histoire, objectif, contraintes et critères de réussite
 - **Indices progressifs** : Deux indices cachés que l'enfant peut révéler progressivement ; Tonton Toto voit combien il en a ouvert avant d'envoyer sa mission
 - **Progression et autocollants** : sur l'accueil, « Mission 3 sur 5 » avec un autocollant par mission réussie ; chaque validation fait gagner un autocollant, que l'enfant retrouve dans sa collection aux archives
-- **Atelier** : les blocs mBlock du mBot2 en français et le Python qu'ils donnent ; ouvert depuis la mission (« Programmer ma mission »), il garde un programme par mission sur l'appareil
+- **Atelier** : les blocs mBlock du mBot2 en français et le Python qu'ils donnent ; ouvert depuis la mission (« Programmer ma mission »), il garde un programme par mission sur l'appareil. « Envoyer » met le programme dans le robot par Bluetooth, comme le mode « Téléverser » de mBlock : dans les apps, ou dans Chrome sur ordinateur et Android
 - **Soumission de mission** : Formulaire pour décrire comment s'est passée la mission ; le programme de l'atelier part avec elle, à la place de la capture d'écran
 - **Feedback en temps réel** : Carte de feedback quand Tonton Toto approuve ou demande des ajustements
 - **Notifications push dans les deux sens** : l'enfant est prévenu quand sa mission est revue ou qu'une nouvelle mission l'attend, et Tonton Toto est prévenu quand une mission lui est envoyée (même si l'app est fermée)
@@ -177,6 +177,7 @@ src/
 │   ├── NativeApp/          # Dans les apps : « Qui utilise cette app ? », notifications touchées
 │   ├── NotificationToggle/ # Bouton 🔔 et état des notifications
 │   ├── ProgramView/        # Un programme de l'atelier en lecture seule : aperçu, plein écran, Python
+│   ├── SendToRobot/        # « Envoyer » : le programme au robot, ses étapes et ses erreurs
 │   └── SubmissionDialog/
 ├── editor/             # L'atelier : blocs, Python, programme gardé par mission, aperçu en lecture seule
 ├── hooks/
@@ -198,6 +199,7 @@ src/
 │   ├── Editor.tsx      # L'atelier de blocs
 │   └── Admin.tsx       # Administration (missions, reviews, notifications)
 ├── missions/           # Missions prêtes, règles d'écriture, blocs mBlock en français
+├── robot/              # Le CyberPi par Bluetooth : trames de mBlock, envoi et redémarrage
 ├── styles/
 │   └── global.css
 └── types.ts

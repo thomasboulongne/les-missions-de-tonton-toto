@@ -52,6 +52,13 @@
   margin-left: 0.5rem;
 }
 
+/* Narrower: « Python » becomes its icon, to leave room for « Envoyer ». */
+@media (max-width: 600px) {
+  .pythonLabel {
+    display: none;
+  }
+}
+
 /* A phone: the bar keeps its buttons. */
 @media (max-width: 480px) {
   .badge {

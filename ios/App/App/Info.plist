@@ -28,6 +28,8 @@
 	<false/>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Pour envoyer tes programmes de l'atelier à ton robot.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Pour prendre en photo ou filmer ton robot et l'envoyer à Tonton Toto.</string>
 	<key>NSMicrophoneUsageDescription</key>
