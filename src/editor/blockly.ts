@@ -20,7 +20,7 @@ import {
   type Shape,
 } from "./catalog";
 import { iconUrl } from "./icons";
-import { IF_REPEAT_MESSAGE, MBLOCK_MESSAGES } from "./messages";
+import { IF_REPEAT_MESSAGE, MBLOCK_MESSAGES, PLAIN_MESSAGES } from "./messages";
 
 type Workspace = ScratchBlocks.WorkspaceSvg;
 type ToolboxItem = ScratchBlocks.utils.toolbox.ToolboxItemInfo;
@@ -375,7 +375,7 @@ function defineBlocks() {
   if (defined) return;
   defined = true;
   ScratchBlocks.ScratchMsgs.setLocale("fr");
-  Object.assign(ScratchBlocks.Msg, MBLOCK_MESSAGES);
+  Object.assign(ScratchBlocks.Msg, MBLOCK_MESSAGES, PLAIN_MESSAGES);
   // No stage to show a reporter's value on: no checkbox next to them.
   ScratchBlocks.Extensions.unregister("monitor_block");
   ScratchBlocks.Extensions.register("monitor_block", () => {});

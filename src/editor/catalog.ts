@@ -5,6 +5,11 @@
  * (opcodes) were copied from ide.mblock.cc in French, December 2026, so the
  * nephew sees the same blocks as in mBlock's docs and examples.
  *
+ * Where mBlock's French reads badly (« force de secousse », « arrêter le
+ * moteur encodeur tout »), the label is plain French and `mblock` keeps
+ * mBlock's words, for menu choices too: the mission hints quote those,
+ * since he builds the missions in mBlock.
+ *
  * This file is plain data: the editor turns it into Blockly blocks and a
  * toolbox (blockly.ts), and the tests check it against the mission block
  * list (src/missions/blocks.ts).
@@ -18,12 +23,16 @@ export type Shape =
   | "hat"
   /** A puzzle piece that stacks: « effacer l'écran ». */
   | "stack"
-  /** A round reporter: « minuterie (s) ». */
+  /** A round reporter: « chronomètre (s) ». */
   | "reporter"
-  /** A hexagonal condition: « bouton A pressé? ». */
+  /** A hexagonal condition: « bouton A pressé ? ». */
   | "boolean";
 
-export type Option = readonly [label: string, value: string];
+/**
+ * A menu choice: what the atelier shows, the value mBlock's Python reads,
+ * and mBlock's own words for it when they differ.
+ */
+export type Option = readonly [label: string, value: string, mblock?: string];
 
 export type Arg =
   /** A white round slot for a number. */
@@ -51,6 +60,8 @@ export interface BlockSpec {
   /** The extension's picture at the start of the block, as in mBlock. */
   icon: Icon;
   label: string;
+  /** mBlock's words for the block, when the label reads better than them. */
+  mblock?: string;
   args: Readonly<Record<string, Arg>>;
 }
 
@@ -122,12 +133,12 @@ const MODULE_INDEX = menu([
 ]);
 
 const LEDS = menu([
-  ["tous", "all"],
-  ["1", "1"],
-  ["2", "2"],
-  ["3", "3"],
-  ["4", "4"],
-  ["5", "5"],
+  ["toutes les LED", "all", "tous"],
+  ["la LED 1", "1", "1"],
+  ["la LED 2", "2", "2"],
+  ["la LED 3", "3", "3"],
+  ["la LED 4", "4", "4"],
+  ["la LED 5", "5", "5"],
 ]);
 
 const SOUNDS = menu([
@@ -139,12 +150,12 @@ const SOUNDS = menu([
   ["hum", "hum"],
   ["triste", "sad"],
   ["soupir", "sigh"],
-  ["ennuyé", "annoyed"],
+  ["agacé", "annoyed", "ennuyé"],
   ["en colère", "angry"],
   ["surpris", "surprised"],
-  ["délicieux", "yummy"],
+  ["miam", "yummy", "délicieux"],
   ["curieux", "curious"],
-  ["embarrassé", "embarrassed"],
+  ["gêné", "embarrassed", "embarrassé"],
   ["prêt", "ready"],
   ["sprint", "sprint"],
   ["somnolent", "sleepy"],
@@ -153,26 +164,26 @@ const SOUNDS = menu([
   ["interrupteur", "switch"],
   ["bips", "beeps"],
   ["bourdonnement", "buzzing"],
-  ["saute", "jump"],
+  ["saut", "jump", "saute"],
   ["niveau supérieur", "level-up"],
-  ["niveau d'énergie bas", "low-energy"],
-  ["message", "prompt-tone"],
-  ["droite", "right"],
-  ["faux", "wrong"],
+  ["énergie faible", "low-energy", "niveau d'énergie bas"],
+  ["notification", "prompt-tone", "message"],
+  ["bonne réponse", "right", "droite"],
+  ["mauvaise réponse", "wrong", "faux"],
   ["sonnerie", "ring"],
   ["score", "score"],
   ["réveil", "wake"],
   ["avertissement", "warning"],
   ["bruit de métal", "metal-clash"],
-  ["cloche", "glass-clink"],
-  ["Gonflage", "inflator"],
+  ["verres qui trinquent", "glass-clink", "cloche"],
+  ["gonflage", "inflator", "Gonflage"],
   ["eau qui coule", "running-water"],
   ["mouvement d'horloge", "clockwork"],
   ["clic", "click"],
-  ["intensité", "current"],
+  ["courant électrique", "current", "intensité"],
   ["bruit de bois", "wood-hit"],
   ["fer", "iron"],
-  ["laisser tomber", "drop"],
+  ["chute", "drop", "laisser tomber"],
   ["bulle", "bubble"],
   ["vague", "wave"],
   ["magie", "magic"],
@@ -181,11 +192,11 @@ const SOUNDS = menu([
 ]);
 
 const JOYSTICK: Option[] = [
-  ["tiré↑", "up"],
-  ["tiré↓", "down"],
-  ["tiré←", "left"],
-  ["tiré→", "right"],
-  ["milieu appuyé", "middle"],
+  ["poussé vers le haut ↑", "up", "tiré↑"],
+  ["poussé vers le bas ↓", "down", "tiré↓"],
+  ["poussé à gauche ←", "left", "tiré←"],
+  ["poussé à droite →", "right", "tiré→"],
+  ["appuyé au milieu", "middle", "milieu appuyé"],
 ];
 
 const LINE_COLOURS: Option[] = [
@@ -211,7 +222,8 @@ const cyberpi = (
   shape: Shape,
   label: string,
   args: Record<string, Arg> = {},
-): BlockSpec => ({ type: `cyberpi.${name}`, shape, icon: "cyberpi", label, args });
+  mblock?: string,
+): BlockSpec => ({ type: `cyberpi.${name}`, shape, icon: "cyberpi", label, mblock, args });
 
 export const CATEGORIES: readonly Category[] = [
   {
@@ -252,35 +264,43 @@ export const CATEGORIES: readonly Category[] = [
         "jouer l'animation LED [LED_animation] jusqu'à la fin",
         {
           LED_animation: dropdown([
-            ["Arc-en-ciel", "rainbow"],
-            ["Spindrift", "spoondrift"],
+            ["arc-en-ciel", "rainbow", "Arc-en-ciel"],
+            ["embruns", "spoondrift", "Spindrift"],
             ["météore (bleu)", "meteor_blue"],
             ["météore (vert)", "meteor_green"],
-            ["flash hélium (rouge)", "flash_red"],
-            ["flash hélium (orange)", "flash_orange"],
-            ["Luciole", "firefly"],
+            ["flash (rouge)", "flash_red", "flash hélium (rouge)"],
+            ["flash (orange)", "flash_orange", "flash hélium (orange)"],
+            ["luciole", "firefly", "Luciole"],
           ]),
         },
       ),
+      // « mettre toutes les LED en rouge », not mBlock's « mettre la LED
+      // tous en rouge ».
       cyberpi(
         "cyberpi_led_show_single_with_color_and_time_2",
         "stack",
-        "mettre la LED [fieldMenu_1] en [color_1] pendant [number_3] secondes",
+        "mettre [fieldMenu_1] en [color_1] pendant [number_3] secondes",
         {
           fieldMenu_1: LEDS,
           color_1: { kind: "colour", value: "#d0021b" },
           number_3: number(1),
         },
+        "mettre la LED [fieldMenu_1] en [color_1] pendant [number_3] secondes",
       ),
       cyberpi(
         "cyberpi_led_show_single_with_color_2",
         "stack",
-        "mettre la LED [fieldMenu_1] en [color_1]",
+        "mettre [fieldMenu_1] en [color_1]",
         { fieldMenu_1: LEDS, color_1: { kind: "colour", value: "#d0021b" } },
+        "mettre la LED [fieldMenu_1] en [color_1]",
       ),
-      cyberpi("cyberpi_led_off_2", "stack", "éteindre la LED [fieldMenu_1]", {
-        fieldMenu_1: LEDS,
-      }),
+      cyberpi(
+        "cyberpi_led_off_2",
+        "stack",
+        "éteindre [fieldMenu_1]",
+        { fieldMenu_1: LEDS },
+        "éteindre la LED [fieldMenu_1]",
+      ),
     ],
   },
   {
@@ -318,7 +338,13 @@ export const CATEGORIES: readonly Category[] = [
           ["écran vers le bas", "facedown"],
         ]),
       }),
-      cyberpi("cyberpi_shaked_value", "reporter", "force de secousse"),
+      cyberpi(
+        "cyberpi_shaked_value",
+        "reporter",
+        "intensité de la secousse",
+        {},
+        "force de secousse",
+      ),
     ],
   },
   {
@@ -327,18 +353,26 @@ export const CATEGORIES: readonly Category[] = [
     style: "cyberpi_sensing",
     icon: "cyberpi",
     blocks: [
-      cyberpi("cyberpi_button_press", "boolean", "bouton [fieldMenu_1] pressé?", {
-        fieldMenu_1: dropdown([["A", "a"], ["B", "b"], ["n'importe quel bouton", "any_button"]]),
-      }),
+      cyberpi(
+        "cyberpi_button_press",
+        "boolean",
+        "bouton [fieldMenu_1] pressé ?",
+        { fieldMenu_1: dropdown([["A", "a"], ["B", "b"], ["n'importe quel bouton", "any_button"]]) },
+        "bouton [fieldMenu_1] pressé?",
+      ),
       cyberpi("cyberpi_direction_key_press", "boolean", "joystick [fieldMenu_1] ?", {
         fieldMenu_1: dropdown(
-          [...JOYSTICK, ["n'importe quelle direction", "any_direction"]],
+          [
+            ...JOYSTICK,
+            ["poussé dans n'importe quelle direction", "any_direction", "n'importe quelle direction"],
+          ],
           "middle",
         ),
       }),
       cyberpi("cyberpi_loudness", "reporter", "volume sonore"),
       cyberpi("cyberpi_brightness", "reporter", "intensité de la lumière ambiante"),
-      cyberpi("cyberpi_timer_get", "reporter", "minuterie (s)"),
+      // The same word as « réinitialiser le chronomètre », and as Scratch.
+      cyberpi("cyberpi_timer_get", "reporter", "chronomètre (s)", {}, "minuterie (s)"),
       cyberpi("cyberpi_timer_reset", "stack", "réinitialiser le chronomètre"),
     ],
   },
@@ -351,19 +385,29 @@ export const CATEGORIES: readonly Category[] = [
       cyberpi("cyberpi_when_button_press", "hat", "lorsque le bouton [fieldMenu_2] est pressé", {
         fieldMenu_2: dropdown([["A", "a"], ["B", "b"]]),
       }),
-      cyberpi("cyberpi_when_direction_key_press", "hat", "quand joystick [fieldMenu_2]", {
-        fieldMenu_2: dropdown([...JOYSTICK]),
-      }),
-      cyberpi("cyberpi_when_detect_attitude", "hat", "lorsque CyberPi [tilt]", {
-        tilt: dropdown([
-          ["incliné à gauche", "is_tiltleft"],
-          ["incliné à droite", "is_tiltright"],
-          ["incliné vers l'avant", "is_tiltforward"],
-          ["incliné vers l'arrière", "is_tiltback"],
-          ["écran tourné vers le haut", "is_faceup"],
-          ["écran tourné vers le bas", "is_facedown"],
-        ]),
-      }),
+      cyberpi(
+        "cyberpi_when_direction_key_press",
+        "hat",
+        "lorsque le joystick est [fieldMenu_2]",
+        { fieldMenu_2: dropdown([...JOYSTICK]) },
+        "quand joystick [fieldMenu_2]",
+      ),
+      cyberpi(
+        "cyberpi_when_detect_attitude",
+        "hat",
+        "lorsque CyberPi est [tilt]",
+        {
+          tilt: dropdown([
+            ["incliné à gauche", "is_tiltleft"],
+            ["incliné à droite", "is_tiltright"],
+            ["incliné vers l'avant", "is_tiltforward"],
+            ["incliné vers l'arrière", "is_tiltback"],
+            ["posé écran vers le haut", "is_faceup", "écran tourné vers le haut"],
+            ["posé écran vers le bas", "is_facedown", "écran tourné vers le bas"],
+          ]),
+        },
+        "lorsque CyberPi [tilt]",
+      ),
       { type: "event_whenbroadcastreceived" },
       { type: "event_broadcast" },
     ],
@@ -434,7 +478,8 @@ export const CATEGORIES: readonly Category[] = [
         type: "mbot2.mbot2_move_straight_with_cm_and_inch",
         shape: "stack",
         icon: "mbot2",
-        label: "[DIRECTION] [POWER] [fieldMenu_3] jusqu'à la fin",
+        label: "[DIRECTION] de [POWER] [fieldMenu_3]",
+        mblock: "[DIRECTION] [POWER] [fieldMenu_3] jusqu'à la fin",
         args: {
           DIRECTION: dropdown([["avancer", "forward"], ["reculer", "backward"]]),
           POWER: number(100),
@@ -445,7 +490,8 @@ export const CATEGORIES: readonly Category[] = [
         type: "mbot2.mbot2_cw_and_ccw_with_angle",
         shape: "stack",
         icon: "mbot2",
-        label: "tourner à [fieldMenu_1] [ANGLE] ° jusqu'à la fin",
+        label: "tourner à [fieldMenu_1] de [ANGLE] °",
+        mblock: "tourner à [fieldMenu_1] [ANGLE] ° jusqu'à la fin",
         // mBlock's own values: "cw" is the left turn.
         args: { fieldMenu_1: dropdown([["gauche", "cw"], ["droite", "ccw"]]), ANGLE: number(90) },
       },
@@ -453,9 +499,17 @@ export const CATEGORIES: readonly Category[] = [
         type: "mbot2.mbot2_encoder_motor_stop",
         shape: "stack",
         icon: "mbot2",
-        label: "arrêter le moteur encodeur [fieldMenu_1]",
+        label: "arrêter [fieldMenu_1]",
+        mblock: "arrêter le moteur encodeur [fieldMenu_1]",
         args: {
-          fieldMenu_1: dropdown([["(1) EM1", "EM1"], ["(2) EM2", "EM2"], ["tout", "ALL"]], "ALL"),
+          fieldMenu_1: dropdown(
+            [
+              ["le moteur EM1", "EM1", "(1) EM1"],
+              ["le moteur EM2", "EM2", "(2) EM2"],
+              ["les deux moteurs", "ALL", "tout"],
+            ],
+            "ALL",
+          ),
         },
       },
     ],
@@ -477,22 +531,26 @@ export const CATEGORIES: readonly Category[] = [
         type: "cyberpi_mbuild_ultrasonic2.mbuild_ultrasonic2_out_of_range",
         shape: "boolean",
         icon: "ultrasonic",
-        label: "capteur ultrason 2 [index] hors de portée ?",
+        // Just « capteur ultrason », as on its first block: the 2 is the
+        // sensor's model, not a number to read with the [index].
+        label: "capteur ultrason [index] hors de portée ?",
+        mblock: "capteur ultrason 2 [index] hors de portée ?",
         args: { index: MODULE_INDEX },
       },
       {
         type: "cyberpi_mbuild_ultrasonic2.mbuild_ultrasonic2_show_emotion",
         shape: "stack",
         icon: "ultrasonic",
-        label: "capteur ultrason 2 [index] affiche l'émotion [emotion]",
+        label: "capteur ultrason [index] affiche l'émotion [emotion]",
+        mblock: "capteur ultrason 2 [index] affiche l'émotion [emotion]",
         args: {
           index: MODULE_INDEX,
           emotion: menu([
-            ["en veille", "sleepy"],
+            ["somnolent", "sleepy", "en veille"],
             ["heureux", "happy"],
             ["étourdi", "dizzy"],
-            ["lever les sourcils", "wink"],
-            ["pense", "thinking"],
+            ["clin d'œil", "wink", "lever les sourcils"],
+            ["pensif", "thinking", "pense"],
           ]),
         },
       },
@@ -516,11 +574,11 @@ export const CATEGORIES: readonly Category[] = [
             ["(2) R1", "R1"],
             ["(3) L1", "L1"],
             ["(4) L2", "L2"],
-            ["aléatoire", "any"],
+            ["n'importe laquelle", "any", "aléatoire"],
           ]),
           inputMenu_3: menu([
             ["ligne", "line"],
-            ["couleur de l'arrière-plan", "ground"],
+            ["fond", "ground", "couleur de l'arrière-plan"],
             ...LINE_COLOURS,
           ]),
         },
@@ -529,7 +587,8 @@ export const CATEGORIES: readonly Category[] = [
         type: "mbuild_quad_color_sensor.mbuild_quad_color_sensor_get_off_track",
         shape: "reporter",
         icon: "quadrgb",
-        label: "capteur quad RGB [index] écart mesuré (-100~100)",
+        label: "capteur quad RGB [index] écart avec la ligne (-100~100)",
+        mblock: "capteur quad RGB [index] écart mesuré (-100~100)",
         args: { index: MODULE_INDEX },
       },
       {
@@ -542,7 +601,7 @@ export const CATEGORIES: readonly Category[] = [
           index: MODULE_INDEX,
           inputMenu_1: dropdown([
             ["ligne", "line"],
-            ["arrière-plan", "ground"],
+            ["fond", "ground", "arrière-plan"],
             ["blanc", "white"],
             ["rouge", "red"],
             ["jaune", "yellow"],
@@ -551,7 +610,7 @@ export const CATEGORIES: readonly Category[] = [
             ["bleu", "blue"],
             ["violet", "purple"],
             ["noir", "black"],
-            ["couleur auto-définie", "custom"],
+            ["couleur personnalisée", "custom", "couleur auto-définie"],
           ]),
         },
       },
@@ -581,16 +640,30 @@ export function menuField(type: string, arg: string): string {
 }
 
 /**
- * The block's label with default values and menus as mBlock shows them in
- * its palette: « lire le son salut jusqu'à la fin ».
+ * The block's label with its default values and menu choices, as the
+ * palette shows it: « lire le son salut jusqu'à la fin ».
  */
 export function defaultLabel(block: BlockSpec): string {
-  return block.label.replace(/\[(\w+)\]/g, (_, name: string) => {
+  return fillIn(block.label, block, ([label]) => label);
+}
+
+/**
+ * The same in mBlock's words, as the mission hints quote it: « arrêter le
+ * moteur encodeur tout » for « arrêter les deux moteurs ».
+ */
+export function mblockLabel(block: BlockSpec): string {
+  return fillIn(block.mblock ?? block.label, block, ([label, , mblock]) => mblock ?? label);
+}
+
+function fillIn(label: string, block: BlockSpec, word: (option: Option) => string): string {
+  return label.replace(/\[(\w+)\]/g, (_, name: string) => {
     const arg = block.args[name];
     switch (arg.kind) {
       case "dropdown":
-      case "menu":
-        return arg.options.find(([, value]) => value === arg.value)?.[0] ?? arg.value;
+      case "menu": {
+        const option = arg.options.find(([, value]) => value === arg.value);
+        return option ? word(option) : arg.value;
+      }
       default:
         return String(arg.value);
     }
