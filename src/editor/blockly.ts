@@ -70,7 +70,8 @@ const EDITOR_COLOURS = {
   toolboxSelected: "#E9EEF2",
   toolboxText: "#575E75",
   toolbox: "#FFFFFF",
-  flyout: "#F9F9F9",
+  // A cooler grey than the page, so the open palette stands apart from it.
+  flyout: "#E2E8F0",
   scrollbar: "#CECDCE",
   scrollbarHover: "#CECDCE",
   textField: "#FFFFFF",
@@ -233,9 +234,143 @@ function sizePalette() {
   };
 }
 
+/**
+ * Pinching moves the page with the fingers, as on a map: it grows as much
+ * as the gap between them grows, and follows the point between them.
+ * Blockly's own pinch grows faster than the fingers part, around whichever
+ * finger moved last, and never follows them across the screen.
+ */
+function pinchLikeAMap() {
+  interface Fingers {
+    /** The point between them, in the SVG's coordinates. */
+    x: number;
+    y: number;
+    gap: number;
+  }
+  interface Pinch {
+    startWorkspace_: Workspace | null;
+    cachedPoints: Map<string, ScratchBlocks.utils.Coordinate | null>;
+    /** The fingers at the last move. */
+    fingers?: Fingers;
+    /** The gap between the fingers when they landed, and the zoom then. */
+    landing?: { gap: number; scale: number };
+  }
+  const gesture = ScratchBlocks.Gesture.prototype as unknown as {
+    handleTouchStart: (this: Pinch, event: PointerEvent) => void;
+    handlePinch: (this: Pinch, event: PointerEvent) => void;
+  };
+  const measure = (pinch: Pinch): Fingers | undefined => {
+    const workspace = pinch.startWorkspace_;
+    if (!workspace || pinch.cachedPoints.size !== 2) return undefined;
+    const [first, second] = pinch.cachedPoints.values();
+    if (!first || !second) return undefined;
+    // Blockly keeps the fingers in page coordinates.
+    const point = workspace.getParentSvg().createSVGPoint();
+    point.x = (first.x + second.x) / 2 - window.scrollX;
+    point.y = (first.y + second.y) / 2 - window.scrollY;
+    const { x, y } = point.matrixTransform(workspace.getInverseScreenCTM() ?? undefined);
+    return { x, y, gap: ScratchBlocks.utils.Coordinate.distance(first, second) };
+  };
+  // From the moment the second finger lands, so none of the move is lost.
+  const touchStart = gesture.handleTouchStart;
+  gesture.handleTouchStart = function (event) {
+    touchStart.call(this, event);
+    this.fingers = measure(this);
+    const workspace = this.startWorkspace_;
+    this.landing =
+      this.fingers && workspace ? { gap: this.fingers.gap, scale: workspace.scale } : undefined;
+  };
+  gesture.handlePinch = function (event) {
+    event.preventDefault();
+    const workspace = this.startWorkspace_;
+    const before = this.fingers;
+    const now = measure(this);
+    this.fingers = now;
+    const canvas = workspace?.getCanvas().getCTM();
+    if (!workspace || !canvas || !before || !now || !this.landing?.gap) return;
+    // The zoom follows the gap since the fingers landed, so it comes back
+    // the same after it stopped at its smallest or largest.
+    const { minScale, maxScale } = workspace.options.zoomOptions;
+    const wanted = (this.landing.scale * now.gap) / this.landing.gap;
+    const scale = Math.min(Math.max(wanted, minScale), maxScale);
+    const growth = scale / workspace.scale;
+    // What was between the fingers goes back between them. As in Blockly's
+    // zoom, setScale then takes the palette's width off the scroll.
+    workspace.scrollX = now.x - (before.x - canvas.e) * growth;
+    workspace.scrollY = now.y - (before.y - canvas.f) * growth;
+    workspace.setScale(scale);
+  };
+}
+
+/**
+ * Blockly keeps the view over the blocks plus half a screen around them, so
+ * zooming in anywhere but the middle of a small program pulled the whole
+ * page back. What is on screen now always stays in reach: a zoom or a pinch
+ * leaves the point under the fingers (or the mouse) where it is. Dragging
+ * still can't push the blocks further away, and recentring still centres on
+ * them.
+ */
+function keepViewInReach(workspace: Workspace) {
+  const metrics = workspace.getMetricsManager();
+  const scrollArea = metrics.getScrollMetrics.bind(metrics);
+  let centring = false;
+  metrics.getScrollMetrics = (inWorkspaceUnits, viewMetrics, contentMetrics) => {
+    const view = viewMetrics ?? metrics.getViewMetrics(false);
+    const area = scrollArea(false, view, contentMetrics);
+    let top = area.top;
+    let left = area.left;
+    let bottom = area.top + area.height;
+    let right = area.left + area.width;
+    if (!centring) {
+      top = Math.min(top, view.top);
+      left = Math.min(left, view.left);
+      bottom = Math.max(bottom, view.top + view.height);
+      right = Math.max(right, view.left + view.width);
+    }
+    const scale = inWorkspaceUnits ? workspace.scale : 1;
+    return {
+      top: top / scale,
+      left: left / scale,
+      width: (right - left) / scale,
+      height: (bottom - top) / scale,
+    };
+  };
+  const scrollCenter = workspace.scrollCenter.bind(workspace);
+  workspace.scrollCenter = () => {
+    centring = true;
+    try {
+      scrollCenter();
+    } finally {
+      centring = false;
+    }
+  };
+}
+
+/**
+ * Every zoom step also laid the palette out again, though its blocks keep
+ * their size whatever the zoom: that made each step of a pinch slower.
+ */
+function zoomWithoutPalette(workspace: Workspace) {
+  const setScale = workspace.setScale.bind(workspace);
+  workspace.setScale = (scale) => {
+    const palette = workspace.getFlyout(false);
+    if (!palette) return setScale(scale);
+    const reflow = palette.reflow;
+    palette.reflow = () => {};
+    try {
+      setScale(scale);
+    } finally {
+      palette.reflow = reflow;
+    }
+  };
+}
+
 let defined = false;
 
-/** French, mBlock's words, and the robot's blocks. Once per page. */
+/**
+ * French, mBlock's words, the robot's blocks, and a pinch that follows the
+ * fingers. Once per page.
+ */
 function defineBlocks() {
   if (defined) return;
   defined = true;
@@ -245,6 +380,7 @@ function defineBlocks() {
   ScratchBlocks.Extensions.unregister("monitor_block");
   ScratchBlocks.Extensions.register("monitor_block", () => {});
   sizePalette();
+  pinchLikeAMap();
   for (const category of CATEGORIES) {
     for (const block of category.blocks) {
       if (isBlockSpec(block)) defineBlock(block, category.style);
@@ -412,6 +548,8 @@ export function createWorkspace(container: Element, options: EditorOptions): Wor
     trashcan: false,
     modalInputs: false,
   });
+  keepViewInReach(workspace);
+  zoomWithoutPalette(workspace);
 
   workspace.registerToolboxCategoryCallback("VARIABLE", variablesFlyout);
   workspace.registerButtonCallback("CREATE_VARIABLE", (button) => {
