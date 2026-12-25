@@ -74,7 +74,27 @@ Tout le code est prêt et la CI construit les deux apps (workflow « Apps »). I
 
    La capacité **Push Notifications** apparaît alors dans **Signing & Capabilities**. Brancher l'iPhone ou l'iPad (sur l'appareil, activer **Réglages > Confidentialité et sécurité > Mode développeur**), le choisir en haut de la fenêtre, puis **Run** (▶). L'app reste installée un an.
 
-   Pour installer sans câble : créer l'app dans [App Store Connect](https://appstoreconnect.apple.com) (identifiant de bundle `com.thomasboulongne.tontontoto`), puis dans Xcode **Product > Archive > Distribute App > TestFlight**, et inviter les testeurs. Les versions TestFlight expirent au bout de 90 jours.
+   Pour installer sans câble, et sur les appareils de la famille : [TestFlight](#testflight), juste en dessous.
+
+#### TestFlight
+
+TestFlight installe l'app sans câble, sur ton iPhone comme chez la famille. Chaque version reste 90 jours.
+
+**Envoyer une version**, depuis un Mac où Xcode est connecté au compte payant, avec Node 24 et `ios/App/Local.xcconfig` réglé comme plus haut :
+
+```bash
+ios/testflight.sh
+```
+
+Le script installe les dépendances, construit l'app pour l'App Store (l'archive reste dans **Xcode > Window > Organizer**) et l'envoie à App Store Connect, signée par Apple pour ton équipe, avec un numéro de build au-dessus du précédent. Apple la traite en 5 à 30 minutes. La question sur le chiffrement est déjà réglée (`ITSAppUsesNonExemptEncryption` dans `Info.plist`).
+
+**La première fois**, tant que l'app n'existe pas dans App Store Connect, l'envoi échoue. Dans **Window > Organizer**, choisir l'archive « Tonton Toto », puis **Distribute App > App Store Connect** : Xcode demande un nom et un SKU, crée l'app et l'envoie. Ou la créer dans [App Store Connect](https://appstoreconnect.apple.com/apps) (**+ > New App** : iOS, nom « Tonton Toto » ou un autre s'il est pris, langue French, identifiant de bundle `com.thomasboulongne.tontontoto`, SKU `tonton-toto`), puis relancer le script.
+
+**Installer** : dans App Store Connect, l'app > **TestFlight** > **Internal Testing** > **+**, créer un groupe (« Famille »), t'y ajouter et garder la distribution automatique, pour recevoir chaque nouvelle version. Sur l'iPhone, installer [TestFlight](https://apps.apple.com/app/testflight/id899247664), puis l'app depuis TestFlight. Supprimer l'ancienne app installée depuis Xcode si elle y est encore.
+
+**Pour d'autres personnes** (hors de ton équipe Apple) : **External Testing** > **+**, ajouter leurs adresses e-mail ou créer un lien public. La première version d'un groupe externe passe par la relecture d'Apple (en général moins d'un jour), une fois rempli **Test Information** (description, e-mail de contact).
+
+**Renvoyer une version** seulement quand l'app elle-même change (dossier `ios/`, plugins Capacitor, icône), ou avant les 90 jours. Comme sur Android, les changements du site arrivent dans l'app sans nouvelle version.
 
 #### En attendant l'abonnement : version d'essai avec un compte Apple gratuit
 
@@ -92,7 +112,7 @@ PRODUCT_BUNDLE_IDENTIFIER = com.thomasboulongne.tontontoto.free
 - Puis comme plus haut : `npm ci`, `npx cap sync ios`, `npx cap open ios`, iPhone branché, **Run**. Au premier lancement, iOS refuse un « développeur non approuvé » : **Réglages > Général > VPN et gestion de l'appareil**, toucher ton compte, puis **Faire confiance**.
 - Au bout de 7 jours, l'app ne s'ouvre plus : rebrancher l'iPhone et refaire **Run**.
 
-Le jour de l'abonnement : ne garder que `DEVELOPMENT_TEAM` (avec le Team ID de l'équipe payante) dans `Local.xcconfig`, faire l'étape 2 (clé APNs), puis **Run**. Supprimer ensuite l'app d'essai de l'iPhone. Si Xcode répond que l'identifiant `com.thomasboulongne.tontontoto` n'est pas disponible (une version d'essai l'a utilisé), attendre quelques jours qu'il expire, ou mettre un autre `PRODUCT_BUNDLE_IDENTIFIER` dans `Local.xcconfig` et la même valeur dans la variable Netlify `APNS_BUNDLE_ID`.
+Le jour de l'abonnement : un compte individuel garde le Team ID de sa Personal Team. Ne garder que `DEVELOPMENT_TEAM` dans `Local.xcconfig`, faire l'étape 2 (clé APNs), puis **Run** ou [TestFlight](#testflight). Supprimer ensuite l'app d'essai de l'iPhone. Si Xcode répond que l'identifiant `com.thomasboulongne.tontontoto` n'est pas disponible (une version d'essai l'a utilisé), attendre quelques jours qu'il expire, ou mettre un autre `PRODUCT_BUNDLE_IDENTIFIER` dans `Local.xcconfig` et la même valeur dans la variable Netlify `APNS_BUNDLE_ID`.
 
 ### Netlify
 

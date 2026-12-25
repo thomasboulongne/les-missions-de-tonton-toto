@@ -153,6 +153,7 @@ Les apps ouvrent le site déployé : un déploiement Netlify les met à jour. Le
 npx cap sync          # copie la configuration dans android/ et ios/ (Node 24)
 npx cap open android  # Android Studio
 npx cap open ios      # Xcode
+ios/testflight.sh     # envoie l'app iPhone sur TestFlight (Mac, compte Apple payant)
 ```
 
 ## Déploiement sur Netlify
